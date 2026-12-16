@@ -97,8 +97,8 @@ class MovementInput(LedgerInput):
     def transfer(self):
         if (self.kind == "transfer") != (self.destinationId is not None) or self.destinationId == self.accountId:
             raise ValueError("Transfers require a different destination account.")
-        if self.categoryId and self.kind != "expense":
-            raise ValueError("Only expenses accept a category.")
+        if self.categoryId and self.kind == "transfer":
+            raise ValueError("Transfers cannot have a category.")
         return self
 
 

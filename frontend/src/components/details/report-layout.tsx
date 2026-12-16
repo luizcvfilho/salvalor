@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useFinancialReports } from "../../data/financial-reports";
-import { optionValue, reportHref } from "../../lib/report-links";
+import { optionValue, reportHref, type ReportQueryValues } from "../../lib/report-links";
 
 export function PageHeading({ title, description, controls }: { title: string; description?: string; controls?: ReactNode }) {
   return (
@@ -29,12 +29,13 @@ export function FinancialFooter({ live, manualLedgerAvailable, connectionCount, 
   </footer>;
 }
 
-export function ReportLayout({ title, description, controls, dashboardMonth, dashboardTags, children, back }: {
+export function ReportLayout({ title, description, controls, dashboardMonth, dashboardTags, dashboardFilters, children, back }: {
   title: string;
   description?: string;
   controls?: ReactNode;
   dashboardMonth: string | null;
   dashboardTags?: string;
+  dashboardFilters?: ReportQueryValues;
   children: ReactNode;
   back?: { href: string; label: string };
 }) {
@@ -49,7 +50,7 @@ export function ReportLayout({ title, description, controls, dashboardMonth, das
       {categoryCatalogStale && <p className="report-muted" role="status">Não foi possível atualizar o catálogo de categorias. Suas escolhas foram preservadas e as categorias disponíveis continuam em uso.</p>}
       {children}
       <FinancialFooter live={live} manualLedgerAvailable={manualLedgerAvailable} connectionCount={connectionCount}>
-        {!back && <Link href={reportHref("/", { mes: month, etiquetas: dashboardTags })} className="report-link report-back">← Voltar ao painel</Link>}
+        {!back && <Link href={reportHref("/", { mes: month, etiquetas: dashboardTags, ...dashboardFilters })} className="report-link report-back">← Voltar ao painel</Link>}
       </FinancialFooter>
     </main>
   );

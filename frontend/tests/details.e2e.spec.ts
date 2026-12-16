@@ -305,7 +305,7 @@ test.describe("mobile detail flows", () => {
     await page.getByLabel("Classificação", { exact: true }).fill("Viagem a trabalho");
     await page.getByLabel("Tags", { exact: true }).fill("hotel, empresa");
     await page.getByRole("button", { name: "Salvar" }).tap();
-    await expect(page.getByRole("status")).toHaveText("Classificação e tags salvas.");
+    await expect(page.getByRole("status").filter({ hasText: "Classificação e tags salvas." })).toBeVisible();
     await page.reload();
     await expect(page.getByLabel("Classificação", { exact: true })).toHaveValue("Viagem a trabalho");
     await expect(page.getByLabel("Tags", { exact: true })).toHaveValue("hotel, empresa");

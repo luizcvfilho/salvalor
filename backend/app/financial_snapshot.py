@@ -305,8 +305,9 @@ def normalize_transaction(
             entry["internalTransfer"] = "investment"
         elif own_transfer:
             entry["internalTransfer"] = "account"
-    if kind == "expense":
+    if kind in ("expense", "income"):
         entry.update(classification)
+    if kind == "expense":
         method = expense_payment_method(raw, card)
         if method:
             entry["paymentMethod"] = method

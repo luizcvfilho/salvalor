@@ -61,7 +61,7 @@ function SelectorPopover({ anchor, onClose, title, entryName, field, search, onS
   </>;
 }
 
-export function CategorySelector({ transaction }: { transaction: Expense }) {
+export function CategorySelector({ transaction }: { transaction: Expense | Extract<Transaction, { kind: "income" }> }) {
   const { categories = [] } = useFinancialReports();
   const viewKey = useSessionViewKey();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);

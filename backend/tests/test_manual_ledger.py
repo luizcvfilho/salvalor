@@ -195,6 +195,18 @@ class ManualLedgerTests(TestCase):
         self.request("transaction-category", {"entryId": transaction, "categoryId": None})
         self.assertEqual(self.snapshot()["transactions"][0]["categorySource"], "rule")
 
+    def test_income_category_persists_and_remains_owner_scoped(self):
+        bank = self.account("Conta")
+        _, result = self.request("category-create", {"name": "Salário"})
+        category = result["category"]["id"]
+        income = self.save("manual-movement", self.movement(bank, "income", 12345, categoryId=category))
+        entry = self.snapshot()["transactions"][0]
+        self.assertEqual((entry["categoryId"], entry["amountCents"]), (category, 12345))
+        self.assertEqual(self.request("transaction-category", {"entryId": income, "categoryId": None}, self.other_token)[0], 404)
+        self.assertEqual(self.request("transaction-category", {"entryId": income, "categoryId": None, "unclassified": True})[0], 200)
+        self.assertEqual(self.snapshot()["transactions"][0]["categoryKey"], "uncategorized")
+        self.assertEqual(self.snapshot()["accounts"][0]["balanceCents"], 12345)
+
     def test_manual_tags_receivable_and_removal(self):
         bank = self.account("Conta", 10_000)
         expense = self.movement(bank, "expense", 2_000, "2024-01-02")

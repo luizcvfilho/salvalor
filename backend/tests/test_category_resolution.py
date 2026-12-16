@@ -54,6 +54,16 @@ class CategoryResolutionTests(TestCase):
         self.assertEqual(refreshed["transactions"][0]["categoryId"], CUSTOM_ID)
         self.assertEqual(refreshed["transactions"][0]["providerCategoryName"], "Groceries")
 
+    def test_income_category_can_be_assigned_and_restored_without_applying_expense_rules(self):
+        raw = {**self.raw, "type": "CREDIT", "category": "Salary", "description": "Loja"}
+        entry = normalize_transaction(raw, ACCOUNT, "2026-11-14", False)
+        data = {"transactions": [entry]}
+        apply_categories(data, self.categories, {entry["id"]: CUSTOM_ID}, [self.rule()])
+        self.assertEqual((entry["kind"], entry["categoryId"], entry["amountCents"]), ("income", CUSTOM_ID, 1001))
+        apply_categories(data, self.categories, {}, [self.rule()])
+        self.assertEqual((entry["categoryId"], entry["categorySource"]), ("local-income", "pluggy"))
+        self.assertNotIn("categoryRuleId", entry)
+
     def test_removing_manual_choice_restores_automatic_on_the_same_cached_snapshot(self):
         apply_categories(self.data, self.categories, {self.entry["id"]: CUSTOM_ID})
         apply_categories(self.data, self.categories, {})

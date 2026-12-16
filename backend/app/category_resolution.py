@@ -46,7 +46,7 @@ def apply_categories(
     by_code = {category["code"]: category for category in categories if category.get("code")}
     expenses = {}
     for entry in data.get("transactions", []):
-        if entry["kind"] != "expense":
+        if entry["kind"] not in ("expense", "income"):
             continue
         entry.setdefault("_automaticCategory", {field: entry[field] for field in CATEGORY_FIELDS if field in entry})
         entry.pop("categoryRuleId", None)
@@ -64,7 +64,7 @@ def apply_categories(
                 "categoryKey": manual.get("code") or f"custom:{manual['id']}",
                 "categorySource": "manual", "categoryNeedsReview": False,
             })
-        elif rules:
+        elif rules and entry["kind"] == "expense":
             eligible = {category["id"] for category in categories if category_available(category, entry["date"])}
             rule = first_matching_rule(entry, rules, eligible)
             if rule:
@@ -78,7 +78,8 @@ def apply_categories(
                 entry.update(_automatic(entry, by_code))
         else:
             entry.update(_automatic(entry, by_code))
-        expenses[entry_id] = entry
+        if entry["kind"] == "expense":
+            expenses[entry_id] = entry
 
     for card in data.get("cards", []):
         for plan in card.get("installments", []):

@@ -63,7 +63,7 @@ export type Transaction = {
     installment?: { number?: number; count?: number };
   }
   | { kind: "refund"; expenseId: string }
-  | { kind: "income" }
+  | { kind: "income"; category?: string; categoryId?: string | null; categoryKey?: string; categorySource?: "manual" | "rule" | "pluggy" | "unclassified" }
   | { kind: "credit" }
   | { kind: "transfer"; direction?: "in" | "out"; internalTransfer?: "account" | "investment"; transferAccountId?: string }
 );
@@ -92,7 +92,7 @@ export function transactionTotals(transactions: readonly Transaction[]) {
   let incomingCents = 0;
   let outgoingCents = 0;
   for (const transaction of transactions) {
-    if (transaction.manualId && transaction.kind === "transfer") continue;
+    if (transaction.kind === "transfer") continue;
     if (isIncoming(transaction)) incomingCents += transaction.amountCents;
     else outgoingCents += transaction.amountCents;
   }
@@ -135,7 +135,7 @@ export function transactionCategory(transaction: Transaction) {
     case "expense":
       return transaction.category ?? categoriesByMerchantType.get(transaction.merchantType ?? "") ?? "Sem categoria";
     case "income":
-      return "Receitas";
+      return transaction.category ?? "Receitas";
     case "refund":
       return "Reembolso";
     case "credit":
@@ -180,7 +180,8 @@ const defaultCategoryKeys = new Map<string, DefaultCategoryKey>(
 );
 
 export function transactionCategoryKey(transaction: Transaction): string {
-  if (transaction.kind === "expense") {
+  if (transaction.kind === "expense" || transaction.kind === "income") {
+    if (transaction.kind === "income" && !transaction.categoryKey && !transaction.category) return "kind:income";
     return transaction.categoryKey ?? categoryKeyForLabel(transactionCategory(transaction));
   }
   if (transaction.kind === "transfer") return transaction.internalTransfer || transaction.balanceImpactCents === 0 ? "kind:internal-transfer" : "kind:transfer";
@@ -251,12 +252,12 @@ export function expensesWithRefunds(transactions: readonly Transaction[], asOf: 
     });
 }
 
-export function spendingByMonth(transactions: readonly Transaction[], asOf: string, selectedTags?: ReadonlySet<string>, groups: readonly ReceivableGroup[] = [], requireEligibility = false, mode: "net" | "gross" = "net", hideTracked = false) {
+export function spendingByMonth(transactions: readonly Transaction[], asOf: string, selectedTags?: ReadonlySet<string>, groups: readonly ReceivableGroup[] = [], requireEligibility = false, mode: "net" | "gross" = "net", hideTracked = false, selectedCategories?: ReadonlySet<string>) {
   const months = new Map<string, { dailyCents: number[]; categoryCents: Map<string, number>; categoryLabels: Map<string, string>; installmentCents: number }>();
   for (const row of expensesWithRefunds(transactions, asOf, groups, requireEligibility)) {
     const { expense } = row;
     const netCents = mode === "gross" ? expense.amountCents : row.netCents;
-    if ((hideTracked && (expense.expectsRefund || row.refunds.length > 0 || groups.some(group => group.expenseId === expense.id))) || netCents === 0 || (selectedTags && !matchesTransactionTags(expense, selectedTags))) continue;
+    if ((hideTracked && (expense.expectsRefund || row.refunds.length > 0 || groups.some(group => group.expenseId === expense.id))) || netCents === 0 || (selectedTags && !matchesTransactionTags(expense, selectedTags)) || (selectedCategories?.size && !selectedCategories.has(transactionCategoryKey(expense)))) continue;
 
     const month = expense.date.slice(0, 7);
     const day = Number(expense.date.slice(8));

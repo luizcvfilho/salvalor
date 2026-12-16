@@ -34,6 +34,7 @@ export function SpendingPage() {
     <ReportLayout title={rhythm ? "Ritmo de gastos" : "Gastos por categoria"}
       description="Entenda como as despesas se distribuem ao longo do mês."
       dashboardMonth={dashboardMonth} dashboardTags={tagFilter.query}
+      dashboardFilters={{ categoria: params.getAll("categoria"), valor: params.get("valor") ?? undefined, acompanhamento: params.get("acompanhamento") ?? undefined }}
       controls={(!rhythm || tagFilter.tags.length > 0) && (
         <div className="report-filters report-heading-filters">
           {!rhythm && <PeriodFields period={period} update={update} compact />}
@@ -124,8 +125,8 @@ function CategoryExpenses({ period, tagFilter }: { period: ReturnType<typeof use
             <ReportSelect label="Valor" value={gross ? "bruto" : "liquido"} options={[
               { value: "liquido", label: "Líquido" }, { value: "bruto", label: "Bruto" },
             ]} onChange={value => update({ valor: value === "bruto" ? value : undefined })} />
-            <ReportSelect label="Despesas acompanhadas" value={hideTracked ? "ocultar" : "mostrar"} options={[
-              { value: "mostrar", label: "Mostrar todas" }, { value: "ocultar", label: "Ocultar acompanhadas" },
+            <ReportSelect label="Despesas com reembolso" value={hideTracked ? "ocultar" : "mostrar"} options={[
+              { value: "mostrar", label: "Mostrar todas" }, { value: "ocultar", label: "Ocultar despesas com reembolso" },
             ]} onChange={value => update({ acompanhamento: value === "ocultar" ? value : undefined })} />
             <SearchField value={search} onChange={setSearch} />
             <ReportSelect label="Ordenar por" value={order} options={orderOptions} onChange={value => update({ ordem: value })} />
@@ -172,13 +173,15 @@ function CategoryExpenses({ period, tagFilter }: { period: ReturnType<typeof use
 function SpendingRhythm({ tagFilter }: { tagFilter: ReturnType<typeof useTagFilter> }) {
   const { params, update } = useReportQuery();
   const { monthOptions, months, currentMonth, asOf, expenses, spending, reportedTransactions, receivableGroups, live, paceChartPoints, canCompare } = useFinancialReports();
+  const expenseCategoryOptions = useCategoryOptions();
+  const selectedCategories = optionValues(params, "categoria", expenseCategoryOptions);
   const month = optionValue(params.get("ritmoMes"), months,
     optionValue(params.get("mes"), months, currentMonth));
   const gross = params.get("valor") === "bruto";
   const hideTracked = params.get("acompanhamento") === "ocultar";
   const tracked = new Set(receivableGroups.map(group => group.expenseId));
-  const monthlySpending = tagFilter.selected.size || gross || hideTracked
-    ? spendingByMonth(reportedTransactions, asOf, tagFilter.selected, receivableGroups, live, gross ? "gross" : "net", hideTracked) : spending;
+  const monthlySpending = tagFilter.selected.size || selectedCategories.size || gross || hideTracked
+    ? spendingByMonth(reportedTransactions, asOf, tagFilter.selected, receivableGroups, live, gross ? "gross" : "net", hideTracked, selectedCategories) : spending;
   const points = paceChartPoints(month, monthlySpending);
   const lastReported = month === currentMonth ? Number(asOf.slice(8)) : points.length;
   const requestedDay = Number(params.get("dia"));
@@ -192,7 +195,7 @@ function SpendingRhythm({ tagFilter }: { tagFilter: ReturnType<typeof useTagFilt
     const { expense, refunds } = row;
     const netCents = gross ? expense.amountCents : row.netCents;
     const receivedCents = gross ? 0 : row.receivedCents;
-    if ((hideTracked && (tracked.has(expense.id) || expense.expectsRefund || refunds.length > 0)) || !expense.date.startsWith(month) || expense.date > date || !matchesTransactionTags(expense, tagFilter.selected)) continue;
+    if ((hideTracked && (tracked.has(expense.id) || expense.expectsRefund || refunds.length > 0)) || !expense.date.startsWith(month) || expense.date > date || !matchesTransactionTags(expense, tagFilter.selected) || (selectedCategories.size > 0 && !selectedCategories.has(transactionCategoryKey(expense)))) continue;
     if (expense.date === date && netCents > 0) dailyRows.push({ transaction: expense, netCents, receivedCents });
     if (netCents === 0) continue;
     const category = transactionCategoryKey(expense);
@@ -205,11 +208,13 @@ function SpendingRhythm({ tagFilter }: { tagFilter: ReturnType<typeof useTagFilt
       <SectionCard id="ritmo-detalhe" title={gross ? "Gasto bruto acumulado" : "Gasto líquido acumulado"}>
         <div className="report-filters">
           <ReportSelect label="Mês" value={month} options={monthOptions} onChange={value => update({ ritmoMes: value, dia: undefined })} />
+          <ReportMultiSelect label="Categoria" placeholder="Todas as categorias" selectionLabel="Categorias"
+            selected={selectedCategories} options={expenseCategoryOptions} onChange={values => update({ categoria: values })} labeled />
           <ReportSelect label="Valor" value={gross ? "bruto" : "liquido"} options={[
             { value: "liquido", label: "Líquido" }, { value: "bruto", label: "Bruto" },
           ]} onChange={value => update({ valor: value === "bruto" ? value : undefined })} />
-          <ReportSelect label="Despesas acompanhadas" value={hideTracked ? "ocultar" : "mostrar"} options={[
-            { value: "mostrar", label: "Mostrar todas" }, { value: "ocultar", label: "Ocultar acompanhadas" },
+          <ReportSelect label="Despesas com reembolso" value={hideTracked ? "ocultar" : "mostrar"} options={[
+            { value: "mostrar", label: "Mostrar todas" }, { value: "ocultar", label: "Ocultar despesas com reembolso" },
           ]} onChange={value => update({ acompanhamento: value === "ocultar" ? value : undefined })} />
         </div>
         {!comparison && <p className="report-muted">A comparação fica disponível quando há dados dos três meses anteriores.</p>}

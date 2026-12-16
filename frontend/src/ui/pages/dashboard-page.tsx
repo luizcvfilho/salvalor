@@ -11,15 +11,16 @@ import { SectionCard } from "../../components/cards/section-card";
 import { LineChart } from "../../components/charts/line-chart";
 import { RecentTransactions } from "../../components/dashboard/recent-transactions";
 import { SpendingCategories } from "../../components/dashboard/spending-categories";
-import { ReportSelect } from "../../components/details/report-filters";
+import { ReportMultiSelect, ReportSelect } from "../../components/details/report-filters";
 import { FinancialFooter, PageHeading } from "../../components/details/report-layout";
 import { useReportQuery } from "../../components/details/report-query";
 import { TagFilter, useTagFilter } from "../../components/details/tag-filter";
+import { useCategoryOptions } from "../../components/details/transaction-filters";
 import { accountBalances, cardLabel } from "../../data/financial-data";
 import { useFinancialReports } from "../../data/financial-reports";
-import { categoryBreakdown, daysInMonth, matchesTransactionTags, previousMonths, spendingByMonth, summarizeBalances, summarizeCards, transactionTotals } from "../../lib/finance";
+import { categoryBreakdown, categoryKeyForLabel, daysInMonth, matchesTransactionTags, previousMonths, spendingByMonth, summarizeBalances, summarizeCards, transactionCategoryKey, transactionTotals } from "../../lib/finance";
 import { formatAvailableMoney, formatDate, formatMoney, formatMonthName, formatPercent, formatShortMonth, formatSignedMoney } from "../../lib/format";
-import { optionValue, reportHref } from "../../lib/report-links";
+import { optionValue, optionValues, reportHref, type ReportQueryValues } from "../../lib/report-links";
 import "./dashboard-page.css";
 
 const twoColumns = "repeat(2, minmax(0, 1fr))";
@@ -27,6 +28,10 @@ const twoColumns = "repeat(2, minmax(0, 1fr))";
 export function DashboardPage() {
   const { params, update } = useReportQuery();
   const tagFilter = useTagFilter(params);
+  const categoryOptions = useCategoryOptions();
+  const selectedCategories = optionValues(params, "categoria", categoryOptions);
+  const gross = params.get("valor") === "bruto";
+  const hideTracked = params.get("acompanhamento") === "ocultar";
   const {
     accounts, asOf, cards: cardList, positions, planningMonths, planningMonthOptions, plannedInstallments, currentMonth, reportedTransactions, receivableGroups, spending, paceChartPoints, canCompare,
     balanceHistory, balanceChartPoint, failedConnections, failedInvestments, live, manualLedgerAvailable, connectionCount,
@@ -34,14 +39,16 @@ export function DashboardPage() {
   const currentDay = Number(asOf.slice(8));
   const balances = summarizeBalances(accountBalances(accounts));
   const cards = summarizeCards(cardList);
-  const monthlySpending = tagFilter.selected.size ? spendingByMonth(reportedTransactions, asOf, tagFilter.selected, receivableGroups, live) : spending;
-  const pacePoints = paceChartPoints(currentMonth, monthlySpending);
-  const comparison = canCompare(currentMonth);
+  const monthlySpending = tagFilter.selected.size || selectedCategories.size || gross || hideTracked
+    ? spendingByMonth(reportedTransactions, asOf, tagFilter.selected, receivableGroups, live, gross ? "gross" : "net", hideTracked, selectedCategories) : spending;
   const evolution = balanceHistory();
   const month = optionValue(params.get("mes"), planningMonths, currentMonth);
+  const pacePoints = paceChartPoints(month, monthlySpending);
+  const comparison = canCompare(month);
   const categoryPeriod = categoryBreakdown(monthlySpending, month);
   const monthTransactions = reportedTransactions.filter(transaction => transaction.date.startsWith(month)
-    && matchesTransactionTags(transaction, tagFilter.selected));
+    && matchesTransactionTags(transaction, tagFilter.selected)
+    && (!selectedCategories.size || selectedCategories.has(transactionCategoryKey(transaction))));
   const consolidatedBalance = positions.length && positions.every(position => position.balanceCents !== null)
     ? summarizeBalances(accountBalances(positions)).totalCents : null;
   const currentPoint = consolidatedBalance !== null && !evolution.partial && month >= currentMonth
@@ -62,17 +69,21 @@ export function DashboardPage() {
     && (month < currentMonth || currentPoint)
     ? (displayedBalance - previousBalance.cents) / previousBalance.cents : null;
   const plannedCents = tagFilter.selected.size ? 0
-    : plannedInstallments.reduce((sum, plan) => sum + (plan.date.startsWith(month) ? plan.amountCents : 0), 0);
-  const [paceIndex, setPaceIndex] = useState(currentDay - 1);
+    : plannedInstallments.reduce((sum, plan) => sum + (plan.date.startsWith(month)
+      && (!selectedCategories.size || selectedCategories.has(plan.categoryKey ?? categoryKeyForLabel(plan.category))) ? plan.amountCents : 0), 0);
+  const [paceIndex, setPaceIndex] = useState(month === currentMonth ? currentDay - 1 : daysInMonth(month) - 1);
   const [selectedBalanceMonth, setSelectedBalanceMonth] = useState<string>();
   const selectedBalanceIndex = balanceSeries.findIndex(point => point.month === selectedBalanceMonth);
   const balanceIndex = selectedBalanceIndex >= 0 ? selectedBalanceIndex : balanceSeries.length - 1;
   const selectedChartMonth = balanceSeries[balanceIndex]?.month;
 
-  function details(path: string, values: Record<string, string | undefined> = {}) {
+  function details(path: string, values: ReportQueryValues = {}) {
     return reportHref(path, {
       painelMes: month === currentMonth ? undefined : month,
       etiquetas: path === "/gastos" || path === "/lancamentos" ? tagFilter.query : undefined,
+      categoria: path === "/gastos" || path === "/lancamentos" ? [...selectedCategories] : undefined,
+      valor: path === "/gastos" && gross ? "bruto" : undefined,
+      acompanhamento: path === "/gastos" && hideTracked ? "ocultar" : undefined,
       ...values,
     });
   }
@@ -93,10 +104,21 @@ export function DashboardPage() {
           <ReportSelect label="Período" variant="period" value={month} options={planningMonthOptions}
             onChange={value => {
               setSelectedBalanceMonth(undefined);
+              setPaceIndex(value === currentMonth ? currentDay - 1 : daysInMonth(value) - 1);
               update({ mes: value === currentMonth ? undefined : value });
             }} />
           <TagFilter tags={tagFilter.tags} selected={tagFilter.selected} update={update} />
+          <ReportMultiSelect label="Categoria" placeholder="Todas as categorias" selectionLabel="Categorias"
+            selected={selectedCategories} options={categoryOptions} onChange={values => update({ categoria: values })} />
+          <ReportSelect label="Valor dos gastos" value={gross ? "bruto" : "liquido"} options={[
+            { value: "liquido", label: "Líquido" }, { value: "bruto", label: "Bruto" },
+          ]} onChange={value => update({ valor: value === "bruto" ? value : undefined })} />
+          <ReportSelect label="Despesas com reembolso" value={hideTracked ? "ocultar" : "mostrar"} options={[
+            { value: "mostrar", label: "Mostrar todas" }, { value: "ocultar", label: "Ocultar despesas com reembolso" },
+          ]} onChange={value => update({ acompanhamento: value === "ocultar" ? value : undefined })} />
         </div>} />
+
+      <p className="report-muted">Categoria e etiquetas filtram os lançamentos e gastos. Valor e reembolsos aplicam-se aos gastos; os saldos mostram as posições consolidadas.</p>
 
       {failedConnections > 0 && (
         <p className="report-muted" role="status">Algumas conexões estão indisponíveis. Os totais podem estar incompletos.</p>
@@ -132,7 +154,7 @@ export function DashboardPage() {
           {evolution.description && <p className="dashboard-balance-note">{evolution.description}</p>}
         </SectionCard>
 
-        <SectionCard id="resumo-mes" className="dashboard-summary" title="Resumo do mês" description={monthlyDescription} highlighted>
+        <SectionCard id="resumo-mes" className="dashboard-summary" title="Resumo do mês" description={`${monthlyDescription} · Movimentações do extrato`} highlighted>
           <dl className="dashboard-monthly">
             <div><dt><span aria-hidden="true">↙</span>Entradas</dt><dd>{formatSignedMoney(monthlyTotals.incomingCents)}</dd></div>
             <div><dt><span aria-hidden="true">↗</span>Saídas</dt><dd>{formatSignedMoney(-monthlyTotals.outgoingCents)}</dd></div>
@@ -149,9 +171,10 @@ export function DashboardPage() {
         />
         <SpendingCategories
           period={categoryPeriod}
-          getHref={category => details("/gastos", { mes: month, categoria: category })}
+          getHref={category => details("/gastos", { mes: month, categoria: category ?? [...selectedCategories] })}
           installmentsHref={details("/gastos", { mes: month, compra: "parcelada" })}
           plannedCents={plannedCents}
+          gross={gross}
           plannedHref={`${details("/gastos", { mes: month, compra: "parcelada" })}#parcelas-previstas`}
         />
       </div>
@@ -212,22 +235,23 @@ export function DashboardPage() {
       <SectionCard
         id="ritmo"
         title="Ritmo de gastos"
-        href={details("/gastos", { aba: "ritmo", dia: String(paceIndex + 1) })}
-        description="Gasto líquido acumulado por dia do mês"
+        href={month <= currentMonth ? details("/gastos", { aba: "ritmo", ritmoMes: month, dia: String(Math.min(paceIndex + 1, pacePoints.length)) }) : undefined}
+        description={`Gasto ${gross ? "bruto" : "líquido"} acumulado por dia do mês`}
       >
-        <LineChart
+        {month > currentMonth ? <p className="report-muted">Ainda não há gastos registrados neste mês.</p> : <LineChart
+          key={month}
           points={pacePoints}
           series={[
-            { label: formatMonthName(currentMonth), style: "actual" },
+            { label: formatMonthName(month), style: "actual" },
             ...(comparison ? [{ label: "Média dos 3 meses anteriores", style: "reference" } as const] : []),
           ]}
           axisIndices={[0, 6, 13, 20, pacePoints.length - 1]}
-          initialIndex={currentDay - 1}
+          initialIndex={month === currentMonth ? currentDay - 1 : pacePoints.length - 1}
           onSelect={setPaceIndex}
           axisLabel="Dia do mês no gráfico de ritmo de gastos"
           zeroBased
           compareToReference={comparison}
-        />
+        />}
       </SectionCard>
       <FinancialFooter live={live} manualLedgerAvailable={manualLedgerAvailable} connectionCount={connectionCount} />
     </main>

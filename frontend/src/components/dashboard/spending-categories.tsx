@@ -37,12 +37,13 @@ export function SpendingCategoryList({ categories, totalCents, getHref, active }
   );
 }
 
-export function SpendingCategories({ period, getHref, installmentsHref, plannedCents, plannedHref }: {
+export function SpendingCategories({ period, getHref, installmentsHref, plannedCents, plannedHref, gross = false }: {
   period: ReturnType<typeof categoryBreakdown>;
   getHref: (category?: string) => string;
   installmentsHref: string;
   plannedCents: number;
   plannedHref: string;
+  gross?: boolean;
 }) {
   const { categories, totalCents } = period;
   return (
@@ -56,7 +57,7 @@ export function SpendingCategories({ period, getHref, installmentsHref, plannedC
           </details>}
         </> : <p className="report-muted">Nenhum gasto registrado neste mês.</p>}
         <div className="dashboard-category-totals">
-          <span className="dashboard-category-total">Gasto líquido <strong>{formatMoney(totalCents)}</strong></span>
+          <span className="dashboard-category-total">Gasto {gross ? "bruto" : "líquido"} <strong>{formatMoney(totalCents)}</strong></span>
           {period.installmentCents > 0 && <Link href={installmentsHref} className="report-link report-action">
             Parcelas incluídas · {formatMoney(period.installmentCents)}
           </Link>}

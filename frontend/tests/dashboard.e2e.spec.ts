@@ -52,7 +52,7 @@ test("opens demo account access from the profile menu", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Visão geral", exact: true })).toBeVisible();
 });
 
-test("shows shared navigation and updates spending charts independently", async ({ page }) => {
+test("shows shared navigation and updates spending charts for the selected period", async ({ page }) => {
   const pageErrors: Error[] = [];
   page.on("pageerror", error => pageErrors.push(error));
   await page.goto("/");
@@ -71,9 +71,15 @@ test("shows shared navigation and updates spending charts independently", async 
   await page.getByLabel("Período", { exact: true }).selectOption("2026-09");
   await expect(categories.getByText("Viagem")).toBeVisible();
   await expect(categories.getByText("Sem categoria")).toHaveCount(0);
-  await expect(pace).toHaveAttribute("aria-valuetext", /Dia 14 de novembro/);
+  await expect(pace).toHaveAttribute("aria-valuetext", /Dia 30 de setembro/);
+  await pace.press("Home");
   await pace.press("ArrowRight");
-  await expect(pace).toHaveAttribute("aria-valuetext", /Dia 15 de novembro.*ainda sem dados/);
+  await expect(pace).toHaveAttribute("aria-valuetext", /Dia 2 de setembro/);
+  await page.goto("/?mes=2026-09");
+  await expect(page.getByRole("slider", { name: "Dia do mês no gráfico de ritmo de gastos" }))
+    .toHaveAttribute("aria-valuetext", /Dia 30 de setembro/);
+  await expect(page.getByRole("region", { name: "Ritmo de gastos" }).getByRole("link", { name: /Ver detalhes/ }))
+    .toHaveAttribute("href", /dia=30/);
   expect(pageErrors).toEqual([]);
 });
 
@@ -86,6 +92,7 @@ test("keeps category colors stable and communicates spending and transaction dir
   await expect(categoryBar("Alimentação")).toHaveCSS("background-color", "rgb(117, 165, 138)");
   await page.getByLabel("Período", { exact: true }).selectOption("2026-09");
   await expect(categoryBar("Moradia")).toHaveCSS("background-color", "rgb(117, 165, 138)");
+  await page.getByLabel("Período", { exact: true }).selectOption("2026-11");
 
   const chart = page.getByRole("region", { name: "Ritmo de gastos" });
   await expect(chart.locator("path.chart-above")).toHaveCSS("stroke", "rgb(166, 79, 56)");

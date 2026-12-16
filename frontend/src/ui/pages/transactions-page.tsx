@@ -68,6 +68,7 @@ export function TransactionsPage() {
   return (
     <ReportLayout title="Lançamentos" description="Consulte entradas, saídas e classificações."
       dashboardMonth={dashboardMonth} dashboardTags={tagFilter.query}
+      dashboardFilters={{ categoria: params.getAll("categoria") }}
       controls={!refunds && !receivables && (
         <div className="report-filters report-heading-filters">
           <ManualMovementAction />
@@ -173,7 +174,7 @@ function TransactionLedger({ period, search, setSearch, tagFilter }: {
             rows={rows}
             balanceScope="consolidated"
             getHref={id => href({ lancamento: id })}
-            renderCategory={live ? transaction => transaction.kind === "expense" ? <CategorySelector transaction={transaction} /> : <CategoryChip categoryKey={transactionCategoryKey(transaction)} label={transactionCategory(transaction)} /> : undefined}
+            renderCategory={live ? transaction => transaction.kind === "expense" || transaction.kind === "income" ? <CategorySelector transaction={transaction} /> : <CategoryChip categoryKey={transactionCategoryKey(transaction)} label={transactionCategory(transaction)} /> : undefined}
             renderTags={live ? transaction => transaction.tagIds !== undefined ? <TagSelector transaction={transaction} /> : null : undefined}
           />
         </div>

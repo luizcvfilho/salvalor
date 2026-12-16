@@ -41,7 +41,7 @@ export function ReceivablesList({ transactionHref }: { transactionHref: (id: str
   const { receivables, reportedTransactions } = useFinancialReports();
   const expectationsByExpense = new Map(receivables.map(group => [group.expenseId, group.expectations]));
   const credits = reportedTransactions.filter(item => (item.kind === "income" || item.kind === "credit") && eligibleTransaction(item));
-  return <SectionCard id="valores-a-receber" title="Despesas acompanhadas">
+  return <SectionCard id="valores-a-receber" title="Despesas com reembolso">
     {/* biome-ignore lint/a11y/noRedundantRoles: Safari can omit the list role when markers are hidden. */}
     {receivables.length ? <ul className="report-list" role="list">{receivables.map(group => <li className="report-list-item" key={group.expenseId}>
       {group.expense ? <Link className="report-link report-action" href={transactionHref(group.expenseId)}>{group.expense.name} · {formatDate(group.expense.date)}</Link> : <span className="report-strong">Despesa indisponível</span>}

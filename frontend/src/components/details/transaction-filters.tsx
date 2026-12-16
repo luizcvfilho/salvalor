@@ -3,10 +3,12 @@ import { transactionCategory, transactionCategoryKey, transactionKindLabels } fr
 
 export function useCategoryOptions(ledger = false) {
   const { expenseCategories, reportedTransactions } = useFinancialReports();
-  return ledger
-    ? [...new Map(reportedTransactions.map(transaction => [transactionCategoryKey(transaction), transactionCategory(transaction)])).entries()]
-      .map(([value, label]) => ({ value, label })).sort((first, second) => first.label.localeCompare(second.label, "pt-BR"))
-    : expenseCategories;
+  return [...new Map([
+    ...expenseCategories.map(({ value, label }) => [value, label] as const),
+    ...reportedTransactions.filter(transaction => ledger || transaction.kind === "expense" || transaction.kind === "income")
+      .map(transaction => [transactionCategoryKey(transaction), transactionCategory(transaction)] as const),
+  ]).entries()].map(([value, label]) => ({ value, label }))
+    .sort((first, second) => first.label.localeCompare(second.label, "pt-BR"));
 }
 
 export const kindOptions = Object.entries(transactionKindLabels).map(([value, label]) => ({ value, label }));

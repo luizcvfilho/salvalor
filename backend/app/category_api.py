@@ -73,14 +73,14 @@ def account_options(owner: UUID, items: tuple[UUID, ...]) -> list[dict]:
     ]
 
 
-def available_expense(data: dict, entry_id: str) -> dict:
+def available_transaction(data: dict, entry_id: str) -> dict:
     entry = next((row for row in data["transactions"] if row["id"] == entry_id), None)
     if entry is None:
         if data.get("failedConnections"):
             raise HTTPException(status_code=503, detail="Could not verify the transaction's connection")
         raise HTTPException(status_code=404, detail="The transaction is unavailable for this owner")
-    if entry["kind"] != "expense":
-        raise HTTPException(status_code=409, detail="Only expenses can be categorized")
+    if entry["kind"] not in ("expense", "income"):
+        raise HTTPException(status_code=409, detail="Only income and expenses can be categorized")
     return entry
 
 
@@ -166,7 +166,7 @@ def transaction_category(payload: TransactionCategory, owner: UUID = Depends(aut
                 category_store.lock_owner(connection, owner)
                 manual_store.lock_owner(connection, owner)
                 entry = manual_store.get_entry(connection, owner, UUID(payload.entryId))
-                if entry is None or entry.kind != "expense":
+                if entry is None or entry.kind not in ("expense", "income"):
                     raise HTTPException(status_code=404, detail="The transaction is unavailable for this owner")
                 if payload.categoryId and not connection.execute(
                     "SELECT 1 FROM balsave.categories WHERE user_id = %s AND id = %s AND archived_at IS NULL",
@@ -179,7 +179,7 @@ def transaction_category(payload: TransactionCategory, owner: UUID = Depends(aut
             if not items:
                 raise HTTPException(status_code=404, detail="The transaction is unavailable for this owner")
             data = preview.owner_snapshot(owner, items, connection)
-            entry = available_expense(data, payload.entryId)
+            entry = available_transaction(data, payload.entryId)
             previous = entry.get("categoryId")
             category_store.set_assignment(
                 connection, owner, payload.entryId, payload.categoryId, unclassified=payload.unclassified,
