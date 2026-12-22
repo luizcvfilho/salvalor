@@ -9,7 +9,7 @@ async function authenticate(mode: "register" | "login", form: FormData) {
   const nameField = mode === "register" && form instanceof FormData ? form.get("name") : "";
   const invalid = mode === "register"
     ? "Informe seu nome, um e-mail válido e uma senha."
-    : "E-mail ou senha inválidos.";
+    : "Confira o e-mail e a senha e tente novamente.";
   if (typeof emailField !== "string" || typeof password !== "string" || typeof nameField !== "string") return invalid;
   const email = emailField.trim().toLowerCase();
   const name = nameField.trim();
@@ -19,6 +19,8 @@ async function authenticate(mode: "register" | "login", form: FormData) {
 
   const status = await sendCredentials(mode, { email, password, name });
   if (status === 200) redirect("/", RedirectType.replace);
+  if (status === "account-not-found") return "Nenhuma conta encontrada com este e-mail. Confira o endereço ou selecione Criar conta.";
+  if (status === "incorrect-password") return "Senha incorreta. Confira a senha e tente novamente.";
   if (status === 401 || status === 400 || status === 422) return invalid;
   if (status === 409) return "Este e-mail já está cadastrado.";
   if (status === 429) return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";

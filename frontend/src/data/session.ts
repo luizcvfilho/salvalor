@@ -104,6 +104,18 @@ export async function sendCredentials(mode: "login" | "register", credentials: {
     return result.token ? 200 : 503;
   } catch (error) {
     if (!isAPIError(error)) return 503;
+    if (mode === "login" && error.body?.code === "INVALID_EMAIL_OR_PASSWORD") {
+      try {
+        const user = await (await getAuth().$context).internalAdapter.findUserByEmail(email, { includeAccounts: true });
+        if (!user) return "account-not-found";
+        if (user.accounts.some(account => account.providerId === "credential" && account.accountId === user.user.id && account.password)) {
+          return "incorrect-password";
+        }
+        return 401;
+      } catch {
+        return 503;
+      }
+    }
     if (error.body?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") return 409;
     if (error.body?.code === "FAILED_TO_CREATE_USER") return 503;
     return error.statusCode;

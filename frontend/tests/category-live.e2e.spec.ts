@@ -116,11 +116,20 @@ test("registers, signs out and keeps two browser sessions independent", async ({
     await otherPage.reload();
     await expect(otherPage.getByRole("heading", { name: "Saldo em contas", exact: true })).toBeVisible();
 
+    await page.getByLabel("E-mail").fill(`sem-conta${emailDomain}`);
+    await page.getByLabel("Senha", { exact: true }).fill("incorrect-password");
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Acesse sua conta" }).getByRole("alert"))
+      .toHaveText("Nenhuma conta encontrada com este e-mail. Confira o endereço ou selecione Criar conta.");
+    await page.getByRole("link", { name: "Criar conta", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Criar conta", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Já tenho conta", exact: true }).click();
+
     await page.getByLabel("E-mail").fill(`nova-conta${emailDomain}`);
     await page.getByLabel("Senha", { exact: true }).fill("incorrect-password");
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page.getByRole("region", { name: "Acesse sua conta" }).getByRole("alert"))
-      .toHaveText("E-mail ou senha inválidos.");
+      .toHaveText("Senha incorreta. Confira a senha e tente novamente.");
     await page.getByLabel("Senha", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Conecte seus bancos" })).toBeVisible();
