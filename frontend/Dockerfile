@@ -26,6 +26,7 @@ ENV NODE_ENV=production \
 
 COPY --from=build --chown=node:node /app/frontend/.next/standalone ./
 COPY --from=build --chown=node:node /app/frontend/.next/static ./frontend/.next/static
+COPY --from=build --chown=node:node /app/frontend/public ./frontend/public
 WORKDIR /app/frontend
 USER node
 EXPOSE 3000

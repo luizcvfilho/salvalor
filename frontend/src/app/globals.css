@@ -4,6 +4,9 @@
 @import "../components/details/report.css" layer(components);
 
 @layer components {
+  .offline-message { width: min(100% - 48px, 576px); margin: 12vh auto; }
+  .offline-message h1 { font: 600 2rem/1.2 "Playfair Display Variable", Georgia, serif; margin-bottom: 1rem; }
+  .offline-message button { min-height: 44px; margin-top: 1rem; color: var(--green); font-weight: 600; text-decoration: underline; cursor: pointer; }
   :root { --panel-padding: 23px 24px; }
   .balsave-shell { width: min(100% - 96px, 1216px); margin-inline: auto; }
   .balsave-page-heading {
