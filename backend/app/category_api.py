@@ -152,6 +152,8 @@ def delete_category(payload: CategoryDelete, owner: UUID = Depends(auth.require_
         raise HTTPException(status_code=404, detail="The category is unavailable for this owner") from None
     except category_store.CategoryProtected:
         raise HTTPException(status_code=409, detail="Initial categories cannot be deleted") from None
+    except category_store.CategoryBudgeted:
+        raise HTTPException(status_code=409, detail="Categories with budgets cannot be deleted; archive the category instead") from None
     except (KeyError, psycopg.Error, pluggy.PluggyError):
         raise HTTPException(status_code=503, detail="Could not delete category") from None
     return preview.response({"deleted": True})

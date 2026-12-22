@@ -49,7 +49,7 @@ export async function updateCategory(viewKey: string | null, payload: { category
 export async function deleteCategory(viewKey: string | null, payload: { categoryId: string }): Promise<ActionResult> {
   if (!payload || typeof payload.categoryId !== "string" || !uuid.test(payload.categoryId)) return invalidInput;
   const response = await financialRequest("category-delete", viewKey, payload);
-  if (response?.status === 409) return { ok: false, message: "As categorias padrão não podem ser excluídas." };
+  if (response?.status === 409) return { ok: false, message: "Não é possível excluir esta categoria. Categorias padrão ou com orçamento podem ser arquivadas." };
   if (response?.status === 503) return { ok: false, message: "Não foi possível concluir a exclusão. Confira se suas conexões estão disponíveis e tente novamente." };
   if (!response?.ok) return failure(response);
   revalidatePath("/", "layout");

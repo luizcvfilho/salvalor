@@ -43,6 +43,7 @@ const initialCategories = [
   { id: "30000000-0000-0000-0000-000000000002", code: "shopping", name: "Compras", archived: false },
 ];
 let categories;
+let budgets;
 let assignment;
 let assignmentHistory;
 let rules;
@@ -86,6 +87,7 @@ async function reset() {
     connection.release();
   }
   categories = structuredClone(initialCategories);
+  budgets = [];
   assignment = undefined;
   assignmentHistory = [];
   rules = [];
@@ -224,6 +226,20 @@ createServer(async (request, response) => {
   }
   if (path === "snapshot" && request.method === "GET") {
     return snapshotUnavailable ? respond(response, 503, { detail: "Provider unavailable" }) : respond(response, 200, snapshot());
+  }
+  if (path?.startsWith("budgets?month=") && request.method === "GET") {
+    const month = new URL(request.url, "http://localhost").searchParams.get("month");
+    return respond(response, 200, { budgets: budgets.filter(budget => budget.month === month) });
+  }
+  if (path === "budgets" && request.method === "POST") {
+    if (!categories.some(category => category.id === body.categoryId)) return respond(response, 404, { detail: "Category unavailable" });
+    budgets = budgets.filter(budget => budget.month !== body.month || budget.categoryId !== body.categoryId);
+    budgets.push(body);
+    return respond(response, 200, { saved: true });
+  }
+  if (path === "budgets/remove" && request.method === "POST") {
+    budgets = budgets.filter(budget => budget.month !== body.month || budget.categoryId !== body.categoryId);
+    return respond(response, 200, { deleted: true });
   }
   if (investmentTesting && path === "investments" && request.method === "GET") {
     return respond(response, 200, { assets: manualInvestments });

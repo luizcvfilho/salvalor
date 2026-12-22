@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+
+test("creates, revises and removes a monthly budget while preserving expenses", async ({ page, request }) => {
+  await request.post("http://127.0.0.1:8106/reset");
+  await page.goto("/acesso");
+  await page.getByLabel("E-mail").fill("browser-owner@category-e2e.example.test");
+  await page.getByLabel("Senha", { exact: true }).fill("balsave-category-browser-tests-only-password");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/orcamentos");
+  await expect(page.getByText("Nenhum orçamento criado para este mês.")).toBeVisible();
+  const unbudgeted = page.getByRole("region", { name: "Gastos sem orçamento" });
+  await expect(unbudgeted.getByText("Compras", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Novo orçamento" }).click();
+  const create = page.getByRole("dialog", { name: "Novo orçamento" });
+  await create.getByLabel("Categoria").selectOption({ label: "Compras" });
+  await create.getByLabel("Limite mensal em reais").fill("100,00");
+  await create.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText(/Limite excedido em R\$\s*25,00/)).toBeVisible();
+  await expect(unbudgeted.getByText("Compras", { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/Limite excedido em R\$\s*25,00/)).toBeVisible();
+  await page.getByRole("button", { name: "Editar orçamento de Compras" }).click();
+  const edit = page.getByRole("dialog", { name: "Editar orçamento" });
+  await edit.getByLabel("Limite mensal em reais").fill("200,00");
+  await edit.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText(/Restam R\$\s*75,00/)).toBeVisible();
+  await page.getByRole("button", { name: "Editar orçamento de Compras" }).click();
+  await page.getByRole("dialog", { name: "Editar orçamento" }).getByRole("button", { name: "Remover orçamento" }).click();
+  const remove = page.getByRole("dialog", { name: "Remover orçamento" });
+  await expect(remove.getByText(/Os lançamentos permanecem registrados/)).toBeVisible();
+  await remove.getByRole("button", { name: "Confirmar remoção" }).click();
+  await expect(page.getByText("Nenhum orçamento criado para este mês.")).toBeVisible();
+  await expect(unbudgeted.getByText("Compras", { exact: true })).toBeVisible();
+});

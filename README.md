@@ -111,6 +111,12 @@ Assign personal tags from “Lançamentos” or a transaction's details. Open a 
 
 Use “Remover conta” or “Remover cartão” in the details of a manual record to permanently delete it and its entries. Confirm the removal after reviewing the effects on linked transfers and card payments.
 
+## Plan monthly spending
+
+Sign in and open “Gastos” → “Orçamentos”. Select a month and use “Novo orçamento” to set a category's limit. The page shows net spending, the remaining amount or the amount over the limit, and expenses without a budget separately. Linked reimbursements received by the reporting date reduce spending in the original purchase month, as in the spending reports. Transfers and card bill payments do not count as expenses.
+
+Use “Editar” to change or remove a limit. Removing a budget does not remove transactions. Archived categories retain their existing budgets, but cannot receive new ones. To delete a category, first remove its budgets for every month; archiving preserves them.
+
 ## Compare purchase options
 
 Open “Simulador” on desktop or “Simular” in the mobile navigation. Both strategies start with the same cash. “Saldo total” defaults to the consolidated bank balance when complete and usable. Select an individual bank balance or “Informar valor” to enter a custom amount. A blank manual entry uses the cash price. The purchase date is today in `America/Sao_Paulo`. If “Vencimento da primeira parcela” is blank, the simulation starts installments on the fifth day of the next month. Monthly installments keep the original due day and use the month's final day when it is shorter. Each scenario reports its nominal cost, invested balance at the final due date, and any extra cash needed at payment time.

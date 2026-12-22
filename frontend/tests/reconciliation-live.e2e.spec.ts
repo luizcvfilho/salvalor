@@ -31,7 +31,7 @@ test("edits investment composition and confirms transfers from their respective 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(composition.locator("option:checked")).toHaveText("Incluído em Banco fictício · Conta de teste");
   await page.getByRole("link", { name: /Voltar às contas/ }).click();
-  await expect(investments.getByText(/R\$\s*1\.500,00/)).toBeVisible();
+  await expect(investments.locator("dl").filter({ hasText: "Saldo consolidado acompanhado" }).getByText(/R\$\s*1\.500,00/)).toBeVisible();
 
   await page.goto("/lancamentos", { waitUntil: "domcontentloaded" });
   await page.getByRole("link", { name: "Aplicação no fundo", exact: true }).click();

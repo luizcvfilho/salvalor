@@ -124,6 +124,7 @@ test("registers, signs out and keeps two browser sessions independent", async ({
     await page.getByRole("link", { name: "Criar conta", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Criar conta", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Já tenho conta", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Acesse sua conta", exact: true })).toBeVisible();
 
     await page.getByLabel("E-mail").fill(`nova-conta${emailDomain}`);
     await page.getByLabel("Senha", { exact: true }).fill("incorrect-password");
@@ -220,11 +221,13 @@ test.describe("authenticated category management", () => {
     }
   });
 
-  test("rejects a category mutation with an untrusted origin", async ({ page }) => {
+  test("rejects a category mutation with an untrusted origin", async ({ page, context }) => {
     await page.goto("/classificacoes");
-    await page.route("**/classificacoes", async route => {
+    let intercepted = false;
+    await context.route("**/classificacoes", async route => {
       const outgoing = route.request();
       if (outgoing.method() !== "POST") return route.continue();
+      intercepted = true;
       const origin = new URL(outgoing.url());
       origin.protocol = "https:";
       const response = await route.fetch({ headers: { ...await outgoing.allHeaders(), origin: origin.origin } });
@@ -235,7 +238,8 @@ test.describe("authenticated category management", () => {
     const post = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/classificacoes"));
     await creator.getByRole("button", { name: "Criar categoria", exact: true }).click();
     await post;
-    await page.unroute("**/classificacoes");
+    expect(intercepted).toBe(true);
+    await context.unroute("**/classificacoes");
     await page.reload();
     await expect(page.getByRole("button", { name: /^Categoria fora da origem/ })).toHaveCount(0);
   });

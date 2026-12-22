@@ -6,7 +6,7 @@ test("manages categories and tags within the classification page", async ({ page
     const reports = page.getByRole("navigation", { name: "Detalhes de gastos" });
     await reports.getByRole("link", { name: tab, exact: true }).click();
     await expect(reports.getByRole("link", { name: tab, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(reports.getByRole("link")).toHaveText(["Por categoria", "Ritmo de gastos"]);
+    await expect(reports.getByRole("link")).toHaveText(["Por categoria", "Ritmo de gastos", "Orçamentos"]);
     await expect(page.getByRole("link", { name: /Gerenciar categorias/ })).toHaveCount(0);
   }
   const header = page.getByRole("banner");

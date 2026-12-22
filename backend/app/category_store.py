@@ -18,6 +18,10 @@ class CategoryProtected(ValueError):
     """An initial category cannot be deleted."""
 
 
+class CategoryBudgeted(ValueError):
+    """A category with budgets cannot be deleted."""
+
+
 class CategoryConflict(ValueError):
     """A category name conflicts with another category owned by this user."""
 
@@ -187,6 +191,10 @@ def require_deletable(connection: psycopg.Connection, owner: UUID, category_id: 
         raise CategoryNotFound("The category is unavailable for this owner.")
     if row[0] is not None:
         raise CategoryProtected("Initial categories cannot be deleted.")
+    if connection.execute(
+        "SELECT 1 FROM balsave.budgets WHERE user_id = %s AND category_id = %s LIMIT 1", (owner, category_id),
+    ).fetchone():
+        raise CategoryBudgeted("Categories with budgets cannot be deleted.")
 
 
 def delete_category(

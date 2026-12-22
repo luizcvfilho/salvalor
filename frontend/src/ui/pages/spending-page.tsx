@@ -44,6 +44,7 @@ export function SpendingPage() {
       <ReportNavigation label="Detalhes de gastos" options={[
         { label: "Por categoria", href: href({ aba: undefined }), active: !rhythm },
         { label: "Ritmo de gastos", href: href({ aba: "ritmo" }), active: rhythm },
+        { label: "Orçamentos", href: "/orcamentos", active: false },
       ]} />
       {rhythm ? <SpendingRhythm tagFilter={tagFilter} /> : <CategoryExpenses period={period} tagFilter={tagFilter} />}
     </ReportLayout>
