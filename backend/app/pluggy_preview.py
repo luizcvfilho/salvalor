@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import auth, category_catalog, category_rule_store, category_store, database, manual_store, pluggy, receivable_store, tag_store
+from app import auth, category_catalog, category_rule_store, category_store, database, investment_store, manual_store, pluggy, receivable_store, tag_store
 from app.category_resolution import apply_categories
 from app.financial_snapshot import REPORT_TIMEZONE, load_snapshot
 
@@ -225,7 +225,16 @@ def include_manual_ledger(connection, owner: UUID, data: dict) -> dict:
     apply_categories(manual, data["categories"], {}, data["categoryRules"])
     tag_store.apply_tags(connection, owner, manual)
 
+    investments = investment_store.read(connection, owner, date.fromisoformat(data["asOf"]))
+    history = {row["month"]: row["accounts"] for row in manual["manualBalanceSnapshots"]}
+    for month, rows in investment_store.monthly_snapshots(investments, date.fromisoformat(data["asOf"])).items():
+        history.setdefault(month, []).extend(rows)
+    manual["manualBalanceSnapshots"] = [{"month": month, "accounts": rows} for month, rows in sorted(history.items())]
+    positions = [{"id": asset["id"], "name": asset["name"], "bank": "Manual",
+                  "balanceCents": asset["balanceCents"], "asOf": asset["priceOn"] or data["asOf"],
+                  "manualInvestment": True} for asset in investments]
     return {**data, **manual, "manualLedgerAvailable": True,
+            "investments": [*data.get("investments", []), *positions],
             "accounts": [*data["accounts"], *manual["accounts"]],
             "cards": [*data["cards"], *manual["cards"]],
             "transactions": sorted([*data["transactions"], *manual["transactions"]], key=lambda entry: entry["date"])}

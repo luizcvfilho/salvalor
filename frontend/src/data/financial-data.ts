@@ -21,6 +21,7 @@ export type ReportAccount = Omit<AccountBalance, "balanceCents"> & {
 
 export type ReportInvestment = ReportAccount & {
   asOf: string;
+  manualInvestment?: boolean;
   includedInAccountId?: string;
   fund?: { lastTwelveMonthsRateBps: number | null };
 };

@@ -56,6 +56,8 @@ let missingCredit;
 let reconciliationEnabled;
 let includedInAccountId;
 let confirmedMovements;
+let investmentTesting;
+let manualInvestments;
 
 async function reset() {
   const connection = await pool.connect();
@@ -95,6 +97,8 @@ async function reset() {
   reconciliationEnabled = false;
   includedInAccountId = undefined;
   confirmedMovements = new Map();
+  investmentTesting = false;
+  manualInvestments = [];
 }
 await reset();
 
@@ -120,7 +124,8 @@ function snapshot() {
     data: {
       asOf: "2026-11-20",
       accounts: [{ id: accountId, name: "Conta de teste", bank: "Banco fictício", balanceCents: 150000 }],
-      investments: reconciliationEnabled ? [{ id: investmentId, name: "Fundo de teste", bank: "Banco fictício", balanceCents: 40000,
+      manualLedgerAvailable: investmentTesting,
+      investments: reconciliationEnabled || investmentTesting ? [{ id: investmentId, name: "Fundo de teste", bank: "Banco fictício", balanceCents: 40000,
         asOf: "2026-11-19", includedInAccountId }] : [],
       reconciliationCandidates: reconciliationEnabled ? reconciliationCandidates.filter(candidate => !confirmedMovements.has(candidate.entryId)) : [],
       cards: [],
@@ -186,6 +191,7 @@ createServer(async (request, response) => {
     if (body.missingCredit !== undefined) missingCredit = body.missingCredit;
     if (body.assignment !== undefined) assignment = body.assignment;
     if (body.reconciliationEnabled !== undefined) reconciliationEnabled = body.reconciliationEnabled;
+    if (body.investmentTesting !== undefined) investmentTesting = body.investmentTesting;
     return respond(response, 200, { saved: true });
   }
   if (request.headers["x-balsave-internal"] !== internalSecret) return respond(response, 403, { detail: "Internal access required" });
@@ -211,6 +217,40 @@ createServer(async (request, response) => {
   }
   if (path === "snapshot" && request.method === "GET") {
     return snapshotUnavailable ? respond(response, 503, { detail: "Provider unavailable" }) : respond(response, 200, snapshot());
+  }
+  if (investmentTesting && path === "investments" && request.method === "GET") {
+    return respond(response, 200, { assets: manualInvestments });
+  }
+  if (investmentTesting && request.method === "POST" && path?.startsWith("investments/")) {
+    if (path === "investments/asset") {
+      const asset = manualInvestments.find(item => item.id === body.id);
+      if (body.create) manualInvestments.push({ id: body.id, name: body.name, category: body.category,
+        quantity: "0", balanceCents: 0, price: null, priceOn: null, estimated: null, stale: true, movements: [], valuations: [] });
+      else if (asset) Object.assign(asset, { name: body.name, category: body.category });
+      else return respond(response, 404, { detail: "Asset unavailable" });
+    } else if (path === "investments/asset-remove") {
+      const index = manualInvestments.findIndex(item => item.id === body.id);
+      if (index < 0) return respond(response, 404, { detail: "Asset unavailable" });
+      manualInvestments.splice(index, 1);
+    } else {
+      const asset = manualInvestments.find(item => item.id === body.assetId);
+      if (!asset) return respond(response, 404, { detail: "Asset unavailable" });
+      const collection = path === "investments/movement" ? asset.movements : asset.valuations;
+      const record = { ...body };
+      delete record.create;
+      delete record.assetId;
+      const index = collection.findIndex(item => item.id === record.id);
+      if (body.create) collection.push(record);
+      else if (index >= 0) collection[index] = record;
+      else return respond(response, 404, { detail: "Record unavailable" });
+      if (path === "investments/movement") {
+        asset.quantity = body.quantity;
+        if (!asset.priceOn) asset.balanceCents = null;
+      }
+      else Object.assign(asset, { price: body.price, priceOn: body.pricedOn, estimated: body.estimated, stale: false,
+        balanceCents: 10000 });
+    }
+    return respond(response, 200, { id: body.id });
   }
   if (path === "position-links" && request.method === "POST" && reconciliationEnabled) {
     if (body.investmentId !== investmentId || ![null, accountId].includes(body.accountId)) {

@@ -95,23 +95,39 @@ export function buildReports(data: FinancialData, live: boolean) {
             hasUnmatchedTransfers: month < lastUnmatchedMonth }]
         : [];
     });
-    const activeManual = accounts.filter(account => account.manual && includesBank(account)).length;
+    const manualIds = new Set(positions.filter(position => (position.manual || ("manualInvestment" in position && position.manualInvestment))
+      && includesBank(position)).map(position => position.id));
+    const latestManual = [...manualSnapshots.values()].at(-1) ?? [];
+    const comparableManual = new Set(latestManual.filter(position => manualIds.has(position.id)).map(position => position.id));
     const available = positions.filter(includesBank).length;
-    const tracked = comparable.size + activeManual;
+    const tracked = comparable.size + comparableManual.size;
     const partial = tracked < available;
+    const addManual = (month: string) => {
+      const included = (manualSnapshots.get(month) ?? []).filter(position => comparableManual.has(position.id));
+      return included.length === comparableManual.size ? summarizeBalances(included).totalCents : undefined;
+    };
     const points = comparable.size
-      ? providerPoints.map(point => ({ ...point, cents: point.cents + summarizeBalances(manualSnapshots.get(point.month) ?? []).totalCents }))
-      : [...manualSnapshots].map(([month, accounts]) => ({ month, cents: summarizeBalances(accounts).totalCents, hasUnmatchedTransfers: false }));
-    const coverage = partial ? ` O gráfico cobre ${tracked} de ${available} contas disponíveis.` : "";
-    const investmentCoverage = investments.length ? " Investimentos estimados por fluxo de caixa, com a valorização histórica pendente." : "";
+      ? providerPoints.flatMap(point => {
+        const manual = addManual(point.month);
+        return manual === undefined ? [] : [{ ...point, cents: point.cents + manual }];
+      })
+      : [...manualSnapshots].flatMap(([month]) => {
+        const manual = addManual(month);
+        return manual === undefined || !comparableManual.size ? [] : [{ month, cents: manual, hasUnmatchedTransfers: false }];
+      });
+    const coverage = partial ? ` O gráfico cobre ${tracked} de ${available} posições disponíveis.` : "";
+    const investmentCoverage = investments.some(position => !position.manualInvestment)
+      ? " Investimentos do Open Finance estimados por fluxo de caixa, com a valorização histórica pendente." : "";
+    const manualInvestmentCoverage = investments.some(position => position.manualInvestment)
+      ? " Investimentos manuais usam os preços de referência disponíveis em cada mês." : "";
     const transferCoverage = points.some(point => point.hasUnmatchedTransfers)
       ? " Alguns fechamentos incluem transferências internas com origem ou destino incerto." : "";
     const description = live && points.length
-      ? `${comparable.size ? "Saldo estimado no último dia de cada mês." : "Saldo no último dia de cada mês."}${coverage}${investmentCoverage}${transferCoverage}`
+      ? `${comparable.size ? "Saldo estimado no último dia de cada mês." : "Saldo no último dia de cada mês."}${coverage}${investmentCoverage}${manualInvestmentCoverage}${transferCoverage}`
       : undefined;
     const onlyPoint = points.length === 1 ? points[0] : undefined;
     const emptyMessage = onlyPoint
-      ? `${balanceChartPoint(onlyPoint).label}. Saldo de ${formatMoney(onlyPoint.cents)}.`
+      ? `${balanceChartPoint(onlyPoint).label}. Saldo de ${formatMoney(onlyPoint.cents)}.${coverage}`
       : "Ainda não há dados para estimar o fechamento de um mês.";
     return { points, partial, description, emptyMessage };
   }

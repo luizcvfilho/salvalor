@@ -40,7 +40,14 @@ def read(connection, owner: UUID, as_of: date) -> dict:
             AND kind IN ('expense', 'income', 'transfer')
         ORDER BY occurred_on, id""", (owner, [account.id for account in accounts], as_of),
     )]
-    return manual_finance.project(accounts, entries, as_of)
+    data = manual_finance.project(accounts, entries, as_of)
+    cash_ids = {str(row[0]) for row in connection.execute(
+        "SELECT cash_transaction_id FROM balsave.investment_movements WHERE user_id = %s AND cash_transaction_id IS NOT NULL", (owner,))}
+    for entry in data["transactions"]:
+        if entry["id"] in cash_ids:
+            entry["internalTransfer"] = "investment"
+            entry.pop("manualId", None)
+    return data
 
 
 def get_account(connection, owner: UUID, account_id: UUID) -> Account | None:
@@ -158,6 +165,11 @@ def remove_account(connection, owner: UUID, account_id: UUID) -> None:
     if get_account(connection, owner, account_id) is None:
         raise LedgerError("account_unavailable", 404)
 
+    if connection.execute("""SELECT 1 FROM balsave.investment_movements m
+        JOIN balsave.transactions t ON t.user_id = m.user_id AND t.id = m.cash_transaction_id
+        WHERE t.user_id = %s AND t.account_id = %s LIMIT 1""", (owner, account_id)).fetchone():
+        raise LedgerError("account_has_investment_movements")
+
     # A transfer's debit ID identifies both legs, regardless of the selected account.
     entries = connection.execute("""
         WITH movements AS (
@@ -209,6 +221,8 @@ def save_movement(connection, owner: UUID, entry_id: UUID, *, create: bool, kind
     category_store.lock_owner(connection, owner)
     lock_owner(connection, owner)
     existing = get_entry(connection, owner, entry_id)
+    if connection.execute("SELECT 1 FROM balsave.investment_movements WHERE user_id = %s AND cash_transaction_id = %s", (owner, entry_id)).fetchone():
+        raise LedgerError("investment_movement", 409)
     direction = "credit" if kind == "income" else "debit"
     if create and existing:
         original = (existing.account_id, existing.category_id, existing.occurred_on, existing.description,

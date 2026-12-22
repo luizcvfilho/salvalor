@@ -10,7 +10,7 @@ import { useSessionViewKey } from "../layout/session-view-provider";
 import { saveInvestmentPosition } from "../preview/actions";
 import { ReportMetrics } from "./report-metrics";
 
-export function InvestmentDetail({ investment }: { investment: ReportInvestment }) {
+export function InvestmentDetail({ investment, portfolio = false }: { investment: ReportInvestment; portfolio?: boolean }) {
   const { accounts, live } = useFinancialReports();
   const viewKey = useSessionViewKey();
   const router = useRouter();
@@ -21,8 +21,8 @@ export function InvestmentDetail({ investment }: { investment: ReportInvestment 
   const accountId = draft ?? savedAccount;
 
   return (
-    <SectionCard id="detalhe-investimento" className="report-narrow" title="Saldo do investimento"
-      description={`${investment.bank} · Posição em ${formatNumericDate(investment.asOf)}`}>
+    <SectionCard id={portfolio ? `investimento-${investment.id}` : "detalhe-investimento"} className="report-narrow" title={portfolio ? investment.name : "Saldo do investimento"}
+      description={`${investment.bank} · Open Finance${investment.balanceCents === null ? " · valor indisponível" : ` · Posição em ${formatNumericDate(investment.asOf)}`}`}>
       <ReportMetrics items={[{ label: "Saldo", value: formatAvailableMoney(investment.balanceCents) }]} />
       {live && <form className="report-filters report-heading-filters" action={() => startTransition(async () => {
         const saved = await saveInvestmentPosition(viewKey, { investmentId: investment.id, accountId: accountId || null });

@@ -57,6 +57,7 @@ export function AccountsPage() {
       <ReportNavigation label="Detalhes de contas" options={[
         { label: "Contas", href: href({ aba: undefined }), active: !evolution },
         { label: "Evolução", href: href({ aba: "evolucao" }), active: evolution },
+        { label: "Investimentos", href: "/investimentos", active: false },
         { label: "Cartões", href: reportHref("/cartoes", { painelMes: dashboardMonth ?? undefined }), active: false },
         { label: "Conexões", href: "/conexoes", active: false },
       ]} />
@@ -99,7 +100,7 @@ function InvestmentBalances({ banks }: { banks: ReadonlySet<string> }) {
       }),
       ...visible.map(position => ({
       key: position.id,
-      label: <><Link className="report-link report-action" href={href({ investimento: position.id, aba: undefined })}>{position.name}</Link>{position.includedInAccountId ? " · incluído no saldo da conta" : ""}</>,
+      label: <><Link className="report-link report-action" href={position.manualInvestment ? `/investimentos#investimento-${position.id}` : href({ investimento: position.id, aba: undefined })}>{position.name}</Link>{position.manualInvestment ? " · manual" : ""}{position.includedInAccountId ? " · incluído no saldo da conta" : ""}</>,
       value: formatAvailableMoney(position.balanceCents),
       })),
     ]} />

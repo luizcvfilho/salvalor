@@ -38,6 +38,12 @@ Migration `0016` records an explicit choice to leave a manual expense uncategori
 
 Migration `0017` supports manual transaction IDs in tag assignments. Manual expenses and income can be linked to reimbursement plans and credits, including imported records when their connection is available. Manual edits serialize with reimbursement changes and reject values or dates that invalidate saved links. Removing a manual account also removes tags and reimbursement links for its deleted entries.
 
+Migration `0018` stores owner-scoped investment assets, dated movements and reference prices. Quantities and prices use exact decimals; movement amounts use BRL cents. The latest price on or before the reporting date values the position, and its date and estimated status remain visible. A price older than 30 days is marked stale; a missing price remains unavailable. A zero-quantity position has zero value even without a price. Manual positions are combined with Pluggy positions in the financial snapshot.
+
+An optional linked manual bank account receives a transfer entry in the same database transaction as an investment contribution or redemption. These transfers do not count as income or spending. The investment editor owns the linked entry; account removal is blocked while linked movements exist. Imported account statements are not modified or automatically matched to manual investment movements.
+
+Removing a manual asset deletes its prices, movements, and linked manual cash entries atomically. Affected account balances are recalculated; archived accounts are reactivated if removal leaves an unsettled balance. Pluggy investments and transactions are unaffected.
+
 ## Manual ledger
 
 “Contas” and “Cartões” let signed-in users choose “Cadastrar manualmente” or “Conectar via Open Finance”. “Lançamentos” and account or card details accept local movements. The owner can edit them, including both sides of a transfer from either detail. Manual purchases can use an owned category. Accounts with a zero balance and cards with no outstanding balance retain statements when archived. An active card's payment account must first be changed or cleared before that account can be archived.

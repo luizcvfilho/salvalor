@@ -319,3 +319,30 @@ test("caps stale allocations and reserves targeted payments before pooling", asy
   expect(group.receipts[1].coverages).toEqual([{ expectationId: "a", amountCents: 2000 }]);
   expect(deriveReceivables(groups, transactions.map(t => ({ ...t, receivableEligible: false })), "2026-10-31", true)[0].appliedCents).toBe(0);
 });
+
+test("balance history includes manual investments only for months with reference values", () => {
+  const data = {
+    asOf: "2026-12-15", accounts: [], cards: [], transactions: [], connectionCount: 1, failedConnections: 0,
+    investments: [
+      { id: "provider", bank: "Banco", name: "Fundo", balanceCents: 20000, asOf: "2026-12-14" },
+      { id: "manual", bank: "Manual", name: "Título", balanceCents: 10000, asOf: "2026-12-14", manualInvestment: true },
+    ],
+    balanceSnapshots: [
+      { month: "2026-09", accounts: [{ id: "provider", bank: "Banco", balanceCents: 15000 }] },
+      { month: "2026-10", accounts: [{ id: "provider", bank: "Banco", balanceCents: 17000 }] },
+      { month: "2026-11", accounts: [{ id: "provider", bank: "Banco", balanceCents: 20000 }] },
+    ],
+    manualBalanceSnapshots: [
+      { month: "2026-10", accounts: [{ id: "manual", bank: "Manual", balanceCents: 9000 }] },
+      { month: "2026-11", accounts: [{ id: "manual", bank: "Manual", balanceCents: 10000 }] },
+    ],
+  };
+  const history = buildReports(data, true).balanceHistory();
+  expect(history.points.map(({ month, cents }) => [month, cents])).toEqual([["2026-10", 26000], ["2026-11", 30000]]);
+  expect(history.partial).toBe(false);
+  expect(history.description).toContain("preços de referência");
+  const missing = buildReports({ ...data, manualBalanceSnapshots: [] }, true).balanceHistory();
+  expect(missing.partial).toBe(true);
+  expect(missing.description).toContain("1 de 2 posições");
+  expect(missing.points.map(({ cents }) => cents)).toEqual([15000, 17000, 20000]);
+});
