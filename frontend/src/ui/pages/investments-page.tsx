@@ -4,25 +4,75 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BreakdownList } from "../../components/cards/breakdown-list";
 import { SectionCard } from "../../components/cards/section-card";
+import { LineChart } from "../../components/charts/line-chart";
 import { ReportLayout, ReportNavigation } from "../../components/details/report-layout";
 import { ReportMetrics } from "../../components/details/report-metrics";
 import { InvestmentDetail } from "../../components/details/investment-detail";
 import { removeInvestmentAsset, saveInvestmentAsset, saveInvestmentMovement, saveInvestmentValuation } from "../../components/preview/investment-actions";
 import { useFinancialReports } from "../../data/financial-reports";
-import { formatAvailableMoney, formatMoney, formatNumericDate, formatPercent } from "../../lib/format";
+import { formatAvailableMoney, formatMoney, formatNumericDate, formatPercent, formatSignedMoney } from "../../lib/format";
 import { ManualDialog, decimalInput } from "./manual-dialog";
 import styles from "./manual-ledger.module.css";
 
 type Movement = { id: string; kind: "contribution" | "redemption"; quantity: string; amountCents: number; occurredOn: string; accountId: string | null };
 type Valuation = { id: string; price: string; pricedOn: string; estimated: boolean };
 export type ManualInvestment = { id: string; name: string; category: string; quantity: string; balanceCents: number | null; price: string | null; priceOn: string | null; estimated: boolean | null; stale: boolean; movements: Movement[]; valuations: Valuation[] };
+export type PortfolioPerformance = {
+  startDate: string | null; endDate: string | null; valuationDate: string | null;
+  initialCents: number | null; finalCents: number | null; netFlowCents: number | null; gainCents: number | null;
+  returnRate: string | null; unavailableReason: string | null; warnings: string[];
+  estimated?: boolean;
+  points: { date: string; valueCents: number }[];
+  manualPerformance?: PortfolioPerformance;
+  providerPerformance?: PortfolioPerformance;
+};
+type PerformanceScope = "all" | "manual" | "provider";
+const performanceReasons: Record<string, string> = {
+  insufficient_history: "Ainda não há histórico suficiente para calcular a rentabilidade.",
+  missing_valuation: "Faltam avaliações da carteira para o período.",
+  invalid_period: "O período selecionado não permite calcular a rentabilidade.",
+  non_positive_base: "O valor investido no período não permite calcular a rentabilidade.",
+  nonpositive_base: "O valor investido no período não permite calcular a rentabilidade.",
+  negative_valuation: "O valor da carteira no período não permite calcular a rentabilidade.",
+  incomplete_flows: "Faltam informações sobre movimentações da carteira no período.",
+  connection_failure: "Não foi possível carregar os dados de uma ou mais conexões.",
+  no_investments: "Nenhum investimento disponível para o filtro selecionado.",
+  report_unavailable: "Não foi possível carregar os cálculos deste filtro. Atualize a página.",
+};
 type Dialog = { type: "asset"; asset?: ManualInvestment } | { type: "movement"; asset: ManualInvestment; movement?: Movement } | { type: "valuation"; asset: ManualInvestment; valuation?: Valuation } | { type: "remove"; asset: ManualInvestment };
 
-export function InvestmentsPage({ assets, unavailable }: { assets: ManualInvestment[]; unavailable: boolean }) {
+function PerformanceDetails({ performance, scope }: { performance: PortfolioPerformance; scope: PerformanceScope }) {
+  const chartLabel = scope === "manual" ? "investimentos manuais" : scope === "provider" ? "investimentos do Open Finance" : "carteira";
+  return <>
+    {performance.startDate && performance.endDate && <p className="report-muted">Período: {formatNumericDate(performance.startDate)} a {formatNumericDate(performance.endDate)}{performance.valuationDate ? ` · Avaliação em ${formatNumericDate(performance.valuationDate)}` : ""}</p>}
+    <p className="report-muted">Dietz Modificado: movimentações consideradas no fim do dia.</p>
+    <ReportMetrics items={[
+      { label: "Valor inicial", value: formatAvailableMoney(performance.initialCents) },
+      { label: "Valor final", value: formatAvailableMoney(performance.finalCents) },
+      { label: performance.estimated ? "Aportes líquidos estimados" : "Aportes líquidos", value: performance.netFlowCents === null ? "Indisponível" : formatSignedMoney(performance.netFlowCents) },
+      { label: performance.estimated ? "Resultado estimado" : "Resultado", value: performance.gainCents === null ? "Indisponível" : formatSignedMoney(performance.gainCents) },
+      { label: performance.estimated ? "Rentabilidade estimada" : "Rentabilidade", value: performance.returnRate === null ? "Indisponível" : formatPercent(Number(performance.returnRate)) },
+    ]} />
+    {performance.unavailableReason && <p className="report-muted">{performanceReasons[performance.unavailableReason] ?? "Não foi possível calcular a rentabilidade deste período."}</p>}
+    {performance.warnings.map(warning => <p className="report-muted" key={warning}>{warning}</p>)}
+    {performance.points.length > 1 && <LineChart points={performance.points.map(point => ({ axisLabel: formatNumericDate(point.date), label: formatNumericDate(point.date), values: [point.valueCents] }))}
+      series={[{ label: `Valor de ${chartLabel}`, style: "actual" }]} axisIndices={[0, performance.points.length - 1]} initialIndex={performance.points.length - 1} axisLabel={`Evolução de ${chartLabel}`} />}
+  </>;
+}
+
+export function InvestmentsPage({ assets, unavailable, performance, performanceUnavailable }: { assets: ManualInvestment[]; unavailable: boolean; performance?: PortfolioPerformance; performanceUnavailable: boolean }) {
   const router = useRouter();
-  const { investments, manualLedgerAvailable, failedInvestments } = useFinancialReports();
+  const { investments, manualLedgerAvailable, failedInvestments, failedConnections, connectionCount, live } = useFinancialReports();
   const [dialog, setDialog] = useState<Dialog>();
+  const [performanceScope, setPerformanceScope] = useState<PerformanceScope>("all");
   const external = investments.filter(item => !item.manualInvestment && !assets.some(asset => asset.id === item.id));
+  const providerValueAvailable = live && connectionCount > 0 && !failedConnections && !failedInvestments
+    && external.length > 0 && external.every(item => item.balanceCents !== null);
+  const fallback: PortfolioPerformance = { startDate: null, endDate: null, valuationDate: null, initialCents: null,
+    finalCents: performanceScope === "provider" && providerValueAvailable ? external.reduce((sum, item) => sum + (item.balanceCents ?? 0), 0) : null,
+    netFlowCents: null, gainCents: null, returnRate: null, unavailableReason: "report_unavailable", estimated: performanceScope === "provider",
+    warnings: performanceScope === "provider" && providerValueAvailable ? ["O valor final usa os últimos valores disponíveis; as datas de referência podem variar entre investimentos."] : [], points: [] };
+  const selectedPerformance = performanceScope === "manual" ? performance?.manualPerformance ?? fallback : performanceScope === "provider" ? performance?.providerPerformance ?? fallback : performance;
   const all = [...assets.map(asset => ({ id: asset.id, category: asset.category, value: asset.balanceCents })),
     ...external.map(item => ({ id: item.id, category: "Open Finance", value: item.balanceCents }))];
   const complete = !unavailable && !failedInvestments && all.every(item => item.value !== null);
@@ -41,6 +91,20 @@ export function InvestmentsPage({ assets, unavailable }: { assets: ManualInvestm
       {!complete && <p className="report-muted">O total e a alocação dependem dos valores indisponíveis.</p>}
       {!all.length && !unavailable && <p className="report-muted">Nenhum investimento disponível. Adicione um ativo manual ou conecte uma instituição.</p>}
       {complete && total > 0 && <BreakdownList rows={categories.map(({ category, value }) => ({ key: category, label: category, value: `${formatMoney(value)} · ${formatPercent(value / total)}` }))} />}
+    </SectionCard>
+    <SectionCard id="rentabilidade" title="Evolução e rentabilidade" description="Resultado da carteira ajustado por aportes e resgates.">
+      {performanceUnavailable && <p className="report-muted" role="alert">Não foi possível carregar a rentabilidade. Atualize a página.</p>}
+      {!performance && !performanceUnavailable && <p className="report-muted">Entre na sua conta para acompanhar a rentabilidade.</p>}
+      {performance && <>
+        <label className="report-field">Investimentos no cálculo
+          <select value={performanceScope} onChange={event => setPerformanceScope(event.target.value as PerformanceScope)}>
+            <option value="all">Todos: manuais e Open Finance</option>
+            <option value="manual">Somente manuais</option>
+            <option value="provider">Somente Open Finance</option>
+          </select>
+        </label>
+        {selectedPerformance ? <PerformanceDetails performance={selectedPerformance} scope={performanceScope} /> : <p className="report-muted">Não foi possível carregar os dados para este filtro.</p>}
+      </>}
     </SectionCard>
     {assets.map(asset => <SectionCard key={asset.id} id={`investimento-${asset.id}`} title={asset.name} description={`${asset.category} · Manual`}>
       <ReportMetrics items={[{ label: "Valor de referência", value: formatAvailableMoney(asset.balanceCents) }, { label: "Quantidade", value: asset.quantity.replace(".", ",") }]} />

@@ -9,10 +9,10 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator
 
-from app import auth, database, investment_store, manual_store
+from app import auth, database, investment_store, manual_store, pluggy, pluggy_valuations, portfolio_performance
 from app.financial_snapshot import MAX_CENTS, REPORT_TIMEZONE
 from app.manual_api import visible_text
-from app.pluggy_preview import response
+from app.pluggy_preview import owner_items, owner_snapshot, owner_snapshot_lock, response
 
 router = APIRouter(prefix="/_internal/pluggy/investments", include_in_schema=False)
 
@@ -119,6 +119,27 @@ def list_investments(asOf: date | None = None, owner: UUID = Depends(auth.requir
     except (KeyError, psycopg.Error):
         raise HTTPException(status_code=503, detail="Could not load investment data") from None
     return response({"assets": assets})
+
+
+@router.get("/performance")
+def performance(owner: UUID = Depends(auth.require_user)):
+    try:
+        today = datetime.now(REPORT_TIMEZONE).date()
+        items = owner_items(owner)
+        with owner_snapshot_lock(owner), database.connect() as connection:
+            if items:
+                try:
+                    data = owner_snapshot(owner, items, connection)
+                except pluggy.PluggyError:
+                    data = {"failedConnections": len(items)}
+            else:
+                data = {}
+            assets = investment_store.read(connection, owner, today)
+            captures = pluggy_valuations.read(connection, owner) if items else []
+            result = portfolio_performance.report(assets, data, captures, items, today)
+    except (KeyError, psycopg.Error, investment_store.InvestmentError):
+        raise HTTPException(status_code=503, detail="Could not load investment performance") from None
+    return response(result)
 
 
 @router.post("/asset")

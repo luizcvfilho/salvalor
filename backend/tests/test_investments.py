@@ -69,6 +69,14 @@ class InvestmentCalculationTests(TestCase):
 
 
 class InvestmentIntegrationTests(ManualLedgerTests):
+    def test_performance_requires_session_and_is_owner_scoped(self):
+        status, _ = self.request("investments/performance", token="")
+        self.assertEqual(status, 401)
+        self.save("investments/asset", {"id": str(uuid4()), "create": True, "name": "Private", "category": "Fund"})
+        status, result = self.request("investments/performance", token=self.other_token)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["unavailableReason"], "no_investments")
+
     def clean_users(self):
         import psycopg
         with psycopg.connect(DATABASE_URL) as connection:

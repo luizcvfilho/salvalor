@@ -136,7 +136,7 @@ export async function revokeSession(viewKey: string | null) {
   }
 }
 
-type FinancialReadPath = "snapshot" | "categories" | "tags" | "manual-status" | "investments";
+type FinancialReadPath = "snapshot" | "categories" | "tags" | "manual-status" | "investments" | "investments/performance";
 type FinancialMutationPath = "token" | "connections" | "reconciliation" | "position-links"
   | "category-create" | "category-update" | "category-delete" | "transaction-category"
   | "tag-create" | "tag-update" | "tag-delete" | "transaction-tags"
@@ -148,7 +148,7 @@ type FinancialMutationPath = "token" | "connections" | "reconciliation" | "posit
 export async function financialRequest(path: FinancialReadPath): Promise<Response | undefined>;
 export async function financialRequest(path: FinancialMutationPath, viewKey: string | null, payload?: object): Promise<Response | undefined>;
 export async function financialRequest(path: FinancialReadPath | FinancialMutationPath, viewKey?: string | null, payload?: object) {
-  const method = path === "snapshot" || path === "categories" || path === "tags" || path === "manual-status" || path === "investments" ? "GET" : "POST";
+  const method = path === "snapshot" || path === "categories" || path === "tags" || path === "manual-status" || path === "investments" || path === "investments/performance" ? "GET" : "POST";
   if (method === "POST" && !await hasTrustedOrigin()) return new Response(null, { status: 403 });
   if (!authEnabled()) return;
   const sessionId = await currentSessionId();

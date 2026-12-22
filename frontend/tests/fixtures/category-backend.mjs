@@ -58,6 +58,8 @@ let includedInAccountId;
 let confirmedMovements;
 let investmentTesting;
 let manualInvestments;
+let missingProviderPerformance;
+let failedInvestmentTesting;
 
 async function reset() {
   const connection = await pool.connect();
@@ -98,6 +100,8 @@ async function reset() {
   includedInAccountId = undefined;
   confirmedMovements = new Map();
   investmentTesting = false;
+  missingProviderPerformance = false;
+  failedInvestmentTesting = false;
   manualInvestments = [];
 }
 await reset();
@@ -143,6 +147,7 @@ function snapshot() {
       balanceSnapshots: [],
       connectionCount: 1,
       failedConnections: 0,
+      failedInvestments: failedInvestmentTesting ? 1 : 0,
     },
   };
 }
@@ -192,6 +197,8 @@ createServer(async (request, response) => {
     if (body.assignment !== undefined) assignment = body.assignment;
     if (body.reconciliationEnabled !== undefined) reconciliationEnabled = body.reconciliationEnabled;
     if (body.investmentTesting !== undefined) investmentTesting = body.investmentTesting;
+    if (body.missingProviderPerformance !== undefined) missingProviderPerformance = body.missingProviderPerformance;
+    if (body.failedInvestmentTesting !== undefined) failedInvestmentTesting = body.failedInvestmentTesting;
     return respond(response, 200, { saved: true });
   }
   if (request.headers["x-balsave-internal"] !== internalSecret) return respond(response, 403, { detail: "Internal access required" });
@@ -220,6 +227,16 @@ createServer(async (request, response) => {
   }
   if (investmentTesting && path === "investments" && request.method === "GET") {
     return respond(response, 200, { assets: manualInvestments });
+  }
+  if (investmentTesting && path === "investments/performance" && request.method === "GET") {
+    return respond(response, 200, { startDate: null, endDate: null, valuationDate: null, initialCents: null,
+      finalCents: 90000, netFlowCents: null, gainCents: null, returnRate: null, unavailableReason: "insufficient_history", estimated: true, warnings: [], points: [],
+      manualPerformance: { startDate: "2026-11-01", endDate: "2026-11-20", valuationDate: "2026-11-20",
+        initialCents: 40000, finalCents: 50000, netFlowCents: 10000, gainCents: 0, returnRate: "0.00000000",
+        unavailableReason: null, warnings: [], points: [{ date: "2026-11-01", valueCents: 40000 }, { date: "2026-11-20", valueCents: 50000 }] },
+      ...(!missingProviderPerformance && { providerPerformance: { startDate: null, endDate: null, valuationDate: null, initialCents: null,
+        finalCents: 40000, netFlowCents: null, gainCents: null, returnRate: null, unavailableReason: "insufficient_history", estimated: true,
+        warnings: ["Estimativa: não é possível confirmar se o histórico do Open Finance contém todas as movimentações do período."], points: [] } }) });
   }
   if (investmentTesting && request.method === "POST" && path?.startsWith("investments/")) {
     if (path === "investments/asset") {

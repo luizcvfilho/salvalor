@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import auth, category_catalog, category_rule_store, category_store, database, investment_store, manual_store, pluggy, receivable_store, tag_store
+from app import auth, category_catalog, category_rule_store, category_store, database, investment_store, manual_store, pluggy, pluggy_valuations, receivable_store, tag_store
 from app.category_resolution import apply_categories
 from app.financial_snapshot import REPORT_TIMEZONE, load_snapshot
 
@@ -68,6 +68,7 @@ def load_owner_snapshot(owner: UUID, items: tuple[UUID, ...], connection) -> dic
     key = api_key()
     catalog, stale = category_catalog.load_catalog(key)
     data = load_snapshot(items, key, decisions=decisions, position_links=links, include_evidence=True, catalog=catalog)
+    pluggy_valuations.save(connection, owner, items, data)
     data["categoryCatalogStale"] = stale
     return apply_owner_preferences(connection, owner, data)
 
