@@ -14,7 +14,7 @@ import { TagFilter, useTagFilter } from "../../components/details/tag-filter";
 import { orderOptions, useCategoryOptions } from "../../components/details/transaction-filters";
 import { orderedTransactions, TransactionTable } from "../../components/details/transaction-table";
 import { useFinancialReports } from "../../data/financial-reports";
-import { categoryKeyForLabel, matchesTransactionTags, spendingByMonth, transactionCategory, transactionCategoryKey } from "../../lib/finance";
+import { categoryKeyForLabel, matchesTransactionTags, previousMonths, transactionCategory, transactionCategoryKey } from "../../lib/finance";
 import { formatDate, formatMoney, formatMonthName, formatNumericDate } from "../../lib/format";
 import { optionValue, optionValues, reportHref } from "../../lib/report-links";
 
@@ -172,7 +172,7 @@ function CategoryExpenses({ period, tagFilter }: { period: ReturnType<typeof use
 
 function SpendingRhythm({ tagFilter }: { tagFilter: ReturnType<typeof useTagFilter> }) {
   const { params, update } = useReportQuery();
-  const { monthOptions, months, currentMonth, asOf, expenses, spending, reportedTransactions, receivableGroups, live, paceChartPoints, canCompare } = useFinancialReports();
+  const { monthOptions, months, currentMonth, asOf, expenses, receivableGroups, paceChartPoints, comparisonMonths, estimatedSpendingCoverage } = useFinancialReports();
   const expenseCategoryOptions = useCategoryOptions();
   const selectedCategories = optionValues(params, "categoria", expenseCategoryOptions);
   const month = optionValue(params.get("ritmoMes"), months,
@@ -180,15 +180,13 @@ function SpendingRhythm({ tagFilter }: { tagFilter: ReturnType<typeof useTagFilt
   const gross = params.get("valor") === "bruto";
   const hideTracked = params.get("acompanhamento") === "ocultar";
   const tracked = new Set(receivableGroups.map(group => group.expenseId));
-  const monthlySpending = tagFilter.selected.size || selectedCategories.size || gross || hideTracked
-    ? spendingByMonth(reportedTransactions, asOf, tagFilter.selected, receivableGroups, live, gross ? "gross" : "net", hideTracked, selectedCategories) : spending;
-  const points = paceChartPoints(month, monthlySpending);
+  const points = paceChartPoints(month, tagFilter.selected, selectedCategories, gross, hideTracked);
   const lastReported = month === currentMonth ? Number(asOf.slice(8)) : points.length;
   const requestedDay = Number(params.get("dia"));
   const day = Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay <= points.length ? requestedDay : lastReported;
   const available = day <= lastReported;
   const date = `${month}-${String(day).padStart(2, "0")}`;
-  const comparison = canCompare(month);
+  const comparisonCount = comparisonMonths(month).length;
   const categories = new Map<string, { name: string; cents: number }>();
   const dailyRows = [];
   for (const row of expenses) {
@@ -217,19 +215,21 @@ function SpendingRhythm({ tagFilter }: { tagFilter: ReturnType<typeof useTagFilt
             { value: "mostrar", label: "Mostrar todas" }, { value: "ocultar", label: "Ocultar despesas com reembolso" },
           ]} onChange={value => update({ acompanhamento: value === "ocultar" ? value : undefined })} />
         </div>
-        {!comparison && <p className="report-muted">A comparação fica disponível quando há dados dos três meses anteriores.</p>}
+        {comparisonCount < 6 && <p className="report-muted">{comparisonCount ? "Histórico insuficiente para uma média de 6 meses." : "Histórico insuficiente para calcular a média."}</p>}
+        {estimatedSpendingCoverage && comparisonCount > 0 && <p className="report-muted">Comparação baseada nos meses com lançamentos disponíveis. A cobertura do histórico não foi confirmada.</p>}
         <LineChart
           points={points}
           series={[
             { label: formatMonthName(month), style: "actual" },
-            ...(comparison ? [{ label: "Média dos 3 meses anteriores", style: "reference" } as const] : []),
+            { label: formatMonthName(previousMonths(month, 1)[0]), style: "previous" },
+            { label: `Média de ${comparisonCount} ${comparisonCount === 1 ? "mês" : "meses"} ${estimatedSpendingCoverage ? (comparisonCount === 1 ? "disponível" : "disponíveis") : (comparisonCount === 1 ? "completo" : "completos")}`, style: "reference" },
           ]}
           axisIndices={[0, 6, 13, 20, points.length - 1]}
           initialIndex={day - 1}
           selectedIndex={day - 1}
           onSelect={index => update({ dia: String(index + 1) })}
           axisLabel="Dia do mês no gráfico de ritmo de gastos"
-          compareToReference={comparison}
+          compareToReference={comparisonCount > 0}
           zeroBased
         />
       </SectionCard>

@@ -2,14 +2,14 @@
 
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import {
-  bankTransfersAfterMonth, categoryKeyForLabel, daysInMonth, expensesWithRefunds, previousMonths, spendingByMonth, spendingPace, summarizeBalances,
+  availableSpendingMonths, bankTransfersAfterMonth, categoryKeyForLabel, comparisonMonths as completeComparisonMonths, daysInMonth, expensesWithRefunds, spendingByMonth, spendingPace, summarizeBalances,
   type Transaction, transactionCategory, transactionCategoryKey,
 } from "../lib/finance";
 import { deriveReceivables } from "../lib/receivables";
 import { formatDate, formatMoney, formatMonth, formatMonthName, formatShortMonth } from "../lib/format";
 import { cardLabel, type FinancialData } from "./financial-data";
 
-function buildReports(data: FinancialData, live: boolean) {
+export function buildReports(data: FinancialData, live: boolean) {
   const { accounts, asOf, balanceSnapshots, cards } = data;
   const archivedAccounts = data.archivedAccounts ?? [];
   const archivedCards = data.archivedCards ?? [];
@@ -18,6 +18,8 @@ function buildReports(data: FinancialData, live: boolean) {
   const positions = [...accounts, ...investments.filter(position => !position.includedInAccountId)];
   const currentMonth = asOf.slice(0, 7);
   const reportedTransactions = data.transactions.filter(transaction => transaction.date <= asOf);
+  const estimatedSpendingCoverage = data.completeSpendingMonths === undefined;
+  const comparisonHistory = data.completeSpendingMonths ?? availableSpendingMonths(reportedTransactions, asOf);
   const months = data.spendingMonths ?? [...new Set([
     currentMonth, ...reportedTransactions.map(transaction => transaction.date.slice(0, 7)),
     ...(data.manualBalanceSnapshots ?? []).map(({ month }) => month),
@@ -54,18 +56,21 @@ function buildReports(data: FinancialData, live: boolean) {
     sources.set(card.id, { bank: card.bank, detail, label: cardLabel(card), cardEnding: card.lastFour });
   }
 
-  function paceChartPoints(month: string, monthlySpending = spending) {
+  function comparisonMonths(month: string) {
+    return completeComparisonMonths(month, comparisonHistory);
+  }
+
+  function paceChartPoints(month: string, selectedTags?: ReadonlySet<string>, selectedCategories?: ReadonlySet<string>, gross = false, hideTracked = false) {
     const end = month === currentMonth ? asOf : `${month}-${daysInMonth(month)}`;
-    return spendingPace(monthlySpending, end).map(({ day, currentCents, averageCents }) => ({
+    return spendingPace(data.transactions, end, comparisonHistory, selectedTags, receivableGroups, live, gross ? "gross" : "net", hideTracked, selectedCategories, asOf).map(({ day, currentCents, previousCents, averageCents }) => ({
       axisLabel: String(day).padStart(2, "0"),
       label: `Dia ${day} de ${formatMonthName(month)}`,
-      values: [currentCents, averageCents],
+      values: [currentCents, previousCents, averageCents],
     }));
   }
 
   function canCompare(month: string) {
-    const covered = live ? months.slice(0, -1) : months;
-    return previousMonths(month, 3).every(previous => covered.includes(previous));
+    return comparisonMonths(month).length > 0;
   }
 
   function balanceHistory(banks?: ReadonlySet<string>) {
@@ -132,7 +137,7 @@ function buildReports(data: FinancialData, live: boolean) {
   return {
     ...data, tags, investments, archivedAccounts, archivedCards, positions, receivableGroups, receivables, receivableCredits, live, currentMonth, months, monthOptions, reportedTransactions, spending, expenses, trackedRefunds,
     plannedInstallments, planningMonths, planningMonthOptions, planningMaxDate,
-    expenseCategories, paceChartPoints, canCompare, balanceHistory, balanceChartPoint, transactionSource, transactionInstitution,
+    expenseCategories, paceChartPoints, comparisonMonths, estimatedSpendingCoverage, canCompare, balanceHistory, balanceChartPoint, transactionSource, transactionInstitution,
   };
 }
 

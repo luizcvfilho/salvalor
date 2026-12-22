@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { buildReports } from "../src/data/financial-reports";
 import {
   bankBalanceImpact,
   bankTransfersAfterMonth,
   categoryBreakdown,
+  comparisonMonths,
   expensesWithRefunds,
   ledgerBalanceImpact,
   matchesTransactionTags,
@@ -32,7 +34,7 @@ test("counts each tagged transaction once in the period and preserves monthly ne
 
   const spending = spendingByMonth(transactions, "2026-12-02", selected);
   expect(categoryBreakdown(spending, "2026-11").totalCents).toBe(11502);
-  expect(spendingPace(spending, "2026-11-30").at(-1)?.currentCents).toBe(11502);
+  expect(spendingPace(transactions, "2026-11-30", [], selected).at(-1)?.currentCents).toBe(12502);
 });
 
 test("consolidates accounts by bank and totals card usage and limits separately", () => {
@@ -155,7 +157,7 @@ test("combines bank and card expenses by category and excludes transfers and fut
 });
 
 test("counts only installments dated in the selected month in its net installment subtotal", () => {
-  const spending = spendingByMonth([
+  const transactions = [
     { id: "purchase-1", name: "Purchase", kind: "expense", category: "Compras", date: "2026-10-10", amountCents: 2001, installment: { number: 1, count: 3 } },
     { id: "final", name: "Completed purchase", kind: "expense", category: "Compras", date: "2026-10-27", amountCents: 1700, installment: { number: 6, count: 6 } },
     { id: "purchase-2", name: "Purchase", kind: "expense", category: "Compras", date: "2026-11-10", amountCents: 2000, installment: { number: 2, count: 3 } },
@@ -163,7 +165,8 @@ test("counts only installments dated in the selected month in its net installmen
     { id: "refund", name: "Refund", kind: "refund", expenseId: "purchase-2", date: "2026-11-12", amountCents: 300 },
     { id: "other", name: "Other", kind: "expense", category: "Compras", date: "2026-11-11", amountCents: 5000 },
     { id: "bill", name: "Bill payment", kind: "transfer", date: "2026-11-13", amountCents: 7000 },
-  ], "2026-11-14");
+  ] as const;
+  const spending = spendingByMonth(transactions, "2026-11-14");
 
   expect(categoryBreakdown(spending, "2026-10").installmentCents).toBe(3701);
   expect(categoryBreakdown(spending, "2026-11")).toEqual({
@@ -171,7 +174,7 @@ test("counts only installments dated in the selected month in its net installmen
     categories: [{ key: "shopping", name: "Compras", cents: 6700 }],
   });
   expect(categoryBreakdown(spending, "2026-12").installmentCents).toBe(0);
-  expect(spendingPace(spending, "2026-10-31")[26].currentCents).toBe(3701);
+  expect(spendingPace(transactions, "2026-10-31", [])[26].currentCents).toBe(3701);
 });
 
 test("keeps category identity on rename and preserves net spend and balances when reclassified", () => {
@@ -192,21 +195,85 @@ test("keeps category identity on rename and preserves net spend and balances whe
 });
 
 test("compares the same calendar day across a year boundary and stops actuals at the reporting date", () => {
-  const spending = spendingByMonth([
+  const transactions = [
     { id: "oct", name: "Rent", kind: "expense", date: "2025-10-10", amountCents: 30000 },
     { id: "nov", name: "Rent", kind: "expense", date: "2025-11-10", amountCents: 60001 },
     { id: "dec", name: "Rent", kind: "expense", date: "2025-12-10", amountCents: 90000 },
     { id: "dec-end", name: "Market", kind: "expense", date: "2025-12-31", amountCents: 30002 },
     { id: "jan", name: "Rent", kind: "expense", date: "2026-01-11", amountCents: 20000 },
-  ], "2026-01-14");
+  ] as const;
 
-  const points = spendingPace(spending, "2026-01-14");
+  const points = spendingPace(transactions, "2026-01-14", ["2025-10", "2025-11", "2025-12"]);
   expect(points).toHaveLength(31);
-  expect(points[8]).toEqual({ day: 9, currentCents: 0, averageCents: 0 });
-  expect(points[9]).toEqual({ day: 10, currentCents: 0, averageCents: 60000 });
-  expect(points[13]).toEqual({ day: 14, currentCents: 20000, averageCents: 60000 });
-  expect(points[14]).toEqual({ day: 15, currentCents: null, averageCents: 60000 });
-  expect(points[30]).toEqual({ day: 31, currentCents: null, averageCents: 70001 });
+  expect(points[8]).toMatchObject({ day: 9, currentCents: 0, previousCents: 0, averageCents: 0 });
+  expect(points[9]).toMatchObject({ day: 10, currentCents: 0, previousCents: 90000, averageCents: 60000 });
+  expect(points[13]).toMatchObject({ day: 14, currentCents: 20000, previousCents: 90000, averageCents: 60000 });
+  expect(points[14]).toMatchObject({ day: 15, currentCents: null, previousCents: 90000, averageCents: 60000 });
+  expect(points[30]).toMatchObject({ day: 31, currentCents: null, previousCents: 120002, averageCents: 70001 });
+});
+
+test("uses only the six most recent complete months, including covered months with no spending", () => {
+  const complete = ["2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12"];
+  expect(comparisonMonths("2026-01-12", complete)).toEqual(["2025-12", "2025-11", "2025-10", "2025-09", "2025-08", "2025-07"]);
+  const transactions = [
+    { id: "old", name: "Old", kind: "expense", date: "2025-06-02", amountCents: 100000 },
+    { id: "dec", name: "December", kind: "expense", date: "2025-12-12", amountCents: 6000 },
+    { id: "after", name: "After cutoff", kind: "expense", date: "2025-12-13", amountCents: 2000 },
+    { id: "jan", name: "January", kind: "expense", date: "2026-01-12", amountCents: 3000 },
+  ] as const;
+  expect(spendingPace(transactions, "2026-01-12", complete)[11]).toMatchObject({ currentCents: 3000, previousCents: 6000, averageCents: 1000 });
+  expect(spendingPace(transactions, "2026-01-12", ["2025-12", "2025-10"])[11]).toMatchObject({ previousCents: 6000, averageCents: 3000 });
+  expect(spendingPace(transactions, "2026-01-12", [])[11]).toMatchObject({ currentCents: 3000, previousCents: null, averageCents: null });
+  expect(spendingPace(transactions, "2026-01-12", ["2025-10"])[11]).toMatchObject({ previousCents: null, averageCents: 0 });
+});
+
+test("compares observed live history without claiming missing months are complete", () => {
+  const data = {
+    asOf: "2026-04-12", accounts: [], cards: [], balanceSnapshots: [], connectionCount: 1, failedConnections: 0,
+    transactions: [
+      { id: "old", name: "Old", kind: "expense", date: "2026-01-20", amountCents: 1000 },
+      { id: "feb", name: "February", kind: "expense", date: "2026-02-10", amountCents: 2000 },
+      { id: "apr", name: "April", kind: "expense", date: "2026-04-10", amountCents: 3000 },
+      { id: "future", name: "Future", kind: "expense", date: "2026-05-01", amountCents: 9000 },
+    ] as const,
+  };
+  const reports = buildReports({ ...data, transactions: [...data.transactions] }, true);
+  expect(reports.estimatedSpendingCoverage).toBe(true);
+  expect(reports.comparisonMonths("2026-04")).toEqual(["2026-02", "2026-01"]);
+  expect(reports.paceChartPoints("2026-04")[11].values).toEqual([3000, null, 1000]);
+  const march = { id: "mar", name: "March", kind: "expense", date: "2026-03-10", amountCents: 4000 } as const;
+  const withPrevious = buildReports({ ...data, transactions: [...data.transactions, march] }, true);
+  expect(withPrevious.paceChartPoints("2026-04")[11].values).toEqual([3000, 4000, 2000]);
+  const singleMonth = buildReports({ ...data, transactions: [march] }, true);
+  expect(singleMonth.paceChartPoints("2026-04")[11].values).toEqual([0, 4000, 4000]);
+  const confirmed = buildReports({ ...data, transactions: [...data.transactions], completeSpendingMonths: [] }, true);
+  expect(confirmed.estimatedSpendingCoverage).toBe(false);
+  expect(confirmed.paceChartPoints("2026-04")[11].values).toEqual([3000, null, null]);
+});
+
+test("clamps February to its last real day in leap and non-leap years", () => {
+  for (const [year, lastDay] of [[2024, 29], [2025, 28]] as const) {
+    const transactions = [
+      { id: "feb", name: "February", kind: "expense", date: `${year}-02-${lastDay}`, amountCents: 1200 },
+      { id: "march", name: "March", kind: "expense", date: `${year}-03-31`, amountCents: 500 },
+    ] as const;
+    const points = spendingPace(transactions, `${year}-03-31`, [`${year}-02`]);
+    expect(points[lastDay - 2]).toMatchObject({ previousCents: 0, averageCents: 0 });
+    expect(points[30]).toMatchObject({ currentCents: 500, previousCents: 1200, averageCents: 1200 });
+  }
+});
+
+test("applies filters and cross-month refunds to each comparison as of the report date", () => {
+  const transactions = [
+    { id: "jan", name: "January", kind: "expense", date: "2026-01-10", amountCents: 10000, category: "Alimentação", tagIds: ["trip"] },
+    { id: "refund", name: "Refund", kind: "refund", expenseId: "jan", date: "2026-02-05", amountCents: 3000 },
+    { id: "feb", name: "February", kind: "expense", date: "2026-02-10", amountCents: 6000, category: "Alimentação", tagIds: ["trip"] },
+    { id: "other", name: "Other category", kind: "expense", date: "2026-02-10", amountCents: 4000, category: "Compras", tagIds: ["trip"] },
+    { id: "untagged", name: "Untagged", kind: "expense", date: "2026-02-10", amountCents: 5000, category: "Alimentação" },
+    { id: "march", name: "March", kind: "expense", date: "2026-03-10", amountCents: 8000, category: "Alimentação", tagIds: ["trip"] },
+  ] as const;
+  const points = spendingPace(transactions, "2026-03-12", ["2026-01", "2026-02"], new Set(["trip"]), [], false, "net", false, new Set(["food"]));
+  expect(points[11]).toMatchObject({ currentCents: 8000, previousCents: 6000, averageCents: 6500 });
 });
 
 test("allocates targeted and pooled receipts while preserving the personal share and cash flow", async () => {

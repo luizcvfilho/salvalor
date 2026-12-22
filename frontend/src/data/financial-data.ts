@@ -83,6 +83,7 @@ export type FinancialData = {
   archivedAccounts?: ReportAccount[];
   archivedCards?: ReportCard[];
   spendingMonths?: string[];
+  completeSpendingMonths?: string[];
   connectionCount: number;
   failedConnections: number;
 };

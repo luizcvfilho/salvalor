@@ -17,6 +17,7 @@ const mockData = {
   transactions: mockTransactions,
   balanceSnapshots: mockBalanceSnapshots,
   spendingMonths: mockSpendingMonths,
+  completeSpendingMonths: mockSpendingMonths.filter(month => month < mockAsOf.slice(0, 7)),
   connectionCount: 0,
   failedConnections: 0,
 } satisfies FinancialData;

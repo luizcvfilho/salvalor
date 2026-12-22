@@ -2,7 +2,7 @@
 
 import Slider from "@mui/material/Slider";
 import { type PointerEvent, useState } from "react";
-import { formatCompactMoney, formatMoney } from "../../lib/format";
+import { formatCompactMoney, formatMoney, formatPercent } from "../../lib/format";
 import "./line-chart.css";
 
 type Point = {
@@ -11,7 +11,7 @@ type Point = {
   values: (number | null)[];
 };
 
-type Series = { label: string; style: "actual" | "reference" };
+type Series = { label: string; style: "actual" | "previous" | "reference" };
 
 type Props = {
   points: Point[];
@@ -65,10 +65,11 @@ function comparisonSegments(points: (ComparedPoint | null)[]) {
   return paths;
 }
 
-function comparisonLabel(difference: number) {
-  if (difference === 0) return "Igual à média";
+function comparisonLabel(difference: number, base: number, previous: boolean) {
+  if (difference === 0) return `${previous ? "Igual ao mês anterior" : "Igual à média"}${base > 0 ? ` (${formatPercent(0)})` : ""}`;
   const direction = difference > 0 ? "acima" : "abaixo";
-  return `${formatMoney(Math.abs(difference))} ${direction} da média`;
+  const percent = base > 0 ? ` (${formatPercent(Math.abs(difference) / base)})` : "";
+  return `${formatMoney(Math.abs(difference))}${percent} ${direction} ${previous ? "do mês anterior" : "da média"}`;
 }
 
 function chartScale(values: number[], zeroBased: boolean) {
@@ -108,7 +109,15 @@ export function LineChart({
   const comparisonPoints = compareToReference ? points.map(comparedPoint) : [];
   const selectedComparison = comparisonPoints[selectedIndex];
   const selectedState = selectedComparison ? ` chart-${comparisonState(selectedComparison.difference)}` : "";
-  const selectedLabel = selectedComparison && comparisonLabel(selectedComparison.difference);
+  function comparisonLabels(index: number) {
+    const actual = points[index].values[actualIndex];
+    if (actual == null) return [];
+    return series.flatMap(({ style }, seriesIndex) => {
+      const base = points[index].values[seriesIndex];
+      if ((style !== "previous" && style !== "reference") || base == null) return [];
+      return [comparisonLabel(actual - base, base, style === "previous")];
+    });
+  }
 
   function selectIndex(index: number) {
     if (controlledIndex === undefined) setSelectedIndex(index);
@@ -129,8 +138,8 @@ export function LineChart({
       const cents = point.values[seriesIndex];
       return `${label} ${cents === null ? "ainda sem dados" : formatMoney(cents)}`;
     }).join(", ");
-    const comparison = comparisonPoints[index];
-    const detail = comparison ? `. ${comparisonLabel(comparison.difference)}` : "";
+    const comparisons = compareToReference ? comparisonLabels(index) : [];
+    const detail = comparisons.length ? `. ${comparisons.join(". ")}` : "";
     return `${point.label}. ${amounts}${detail}`;
   }
 
@@ -152,7 +161,7 @@ export function LineChart({
             );
           })}
         </div>
-        {compareToReference && <p className={`chart-comparison${selectedState}`}>{selectedLabel}</p>}
+        {compareToReference && comparisonLabels(selectedIndex).map(label => <p key={label} className="chart-comparison">{label}</p>)}
       </figcaption>}
 
       <div className="chart-grid">

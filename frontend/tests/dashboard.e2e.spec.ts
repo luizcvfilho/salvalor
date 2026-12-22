@@ -98,10 +98,11 @@ test("keeps category colors stable and communicates spending and transaction dir
   await expect(chart.locator("path.chart-above")).toHaveCSS("stroke", "rgb(166, 79, 56)");
   await expect(chart.locator("path.chart-below")).toHaveCSS("stroke", "rgb(40, 101, 145)");
   const slider = chart.getByRole("slider");
-  await expect(slider).toHaveAttribute("aria-valuetext", /6,17 abaixo da média/);
+  await expect(slider).toHaveAttribute("aria-valuetext", /Média de 5 meses completos R\$\s*2\.026,16.*89,34 \(4,4%\) acima da média/);
+  await expect(chart.getByText(/89,34 \(4,4%\) acima da média/)).toBeVisible();
   await slider.press("Home");
   await slider.press("ArrowRight");
-  await expect(chart.getByText(/4,53 acima da média/)).toBeVisible();
+  await expect(slider).toHaveAttribute("aria-valuetext", /Dia 2 de novembro/);
 
   await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: "Extrato" }).click();
   const transactions = page.getByRole("table", { name: "Lançamentos filtrados" });

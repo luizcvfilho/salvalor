@@ -33,7 +33,7 @@ export function DashboardPage() {
   const gross = params.get("valor") === "bruto";
   const hideTracked = params.get("acompanhamento") === "ocultar";
   const {
-    accounts, asOf, cards: cardList, positions, planningMonths, planningMonthOptions, plannedInstallments, currentMonth, reportedTransactions, receivableGroups, spending, paceChartPoints, canCompare,
+    accounts, asOf, cards: cardList, positions, planningMonths, planningMonthOptions, plannedInstallments, currentMonth, reportedTransactions, receivableGroups, spending, paceChartPoints, comparisonMonths, estimatedSpendingCoverage,
     balanceHistory, balanceChartPoint, failedConnections, failedInvestments, live, manualLedgerAvailable, connectionCount,
   } = useFinancialReports();
   const currentDay = Number(asOf.slice(8));
@@ -43,8 +43,8 @@ export function DashboardPage() {
     ? spendingByMonth(reportedTransactions, asOf, tagFilter.selected, receivableGroups, live, gross ? "gross" : "net", hideTracked, selectedCategories) : spending;
   const evolution = balanceHistory();
   const month = optionValue(params.get("mes"), planningMonths, currentMonth);
-  const pacePoints = paceChartPoints(month, monthlySpending);
-  const comparison = canCompare(month);
+  const pacePoints = paceChartPoints(month, tagFilter.selected, selectedCategories, gross, hideTracked);
+  const comparisonCount = comparisonMonths(month).length;
   const categoryPeriod = categoryBreakdown(monthlySpending, month);
   const monthTransactions = reportedTransactions.filter(transaction => transaction.date.startsWith(month)
     && matchesTransactionTags(transaction, tagFilter.selected)
@@ -238,20 +238,24 @@ export function DashboardPage() {
         href={month <= currentMonth ? details("/gastos", { aba: "ritmo", ritmoMes: month, dia: String(Math.min(paceIndex + 1, pacePoints.length)) }) : undefined}
         description={`Gasto ${gross ? "bruto" : "líquido"} acumulado por dia do mês`}
       >
-        {month > currentMonth ? <p className="report-muted">Ainda não há gastos registrados neste mês.</p> : <LineChart
+        {month > currentMonth ? <p className="report-muted">Ainda não há gastos registrados neste mês.</p> : <>
+        {comparisonCount < 6 && <p className="report-muted">{comparisonCount ? "Histórico insuficiente para uma média de 6 meses." : "Histórico insuficiente para calcular a média."}</p>}
+        {estimatedSpendingCoverage && comparisonCount > 0 && <p className="report-muted">Comparação baseada nos meses com lançamentos disponíveis. A cobertura do histórico não foi confirmada.</p>}
+        <LineChart
           key={month}
           points={pacePoints}
           series={[
             { label: formatMonthName(month), style: "actual" },
-            ...(comparison ? [{ label: "Média dos 3 meses anteriores", style: "reference" } as const] : []),
+            { label: formatMonthName(previousMonths(month, 1)[0]), style: "previous" },
+            { label: `Média de ${comparisonCount} ${comparisonCount === 1 ? "mês" : "meses"} ${estimatedSpendingCoverage ? (comparisonCount === 1 ? "disponível" : "disponíveis") : (comparisonCount === 1 ? "completo" : "completos")}`, style: "reference" },
           ]}
           axisIndices={[0, 6, 13, 20, pacePoints.length - 1]}
           initialIndex={month === currentMonth ? currentDay - 1 : pacePoints.length - 1}
           onSelect={setPaceIndex}
           axisLabel="Dia do mês no gráfico de ritmo de gastos"
           zeroBased
-          compareToReference={comparison}
-        />}
+          compareToReference={comparisonCount > 0}
+        /></>}
       </SectionCard>
       <FinancialFooter live={live} manualLedgerAvailable={manualLedgerAvailable} connectionCount={connectionCount} />
     </main>

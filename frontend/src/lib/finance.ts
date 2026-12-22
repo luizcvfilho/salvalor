@@ -288,33 +288,36 @@ export function categoryBreakdown(spending: ReturnType<typeof spendingByMonth>, 
   };
 }
 
-function cumulativeSpending(dailyCents: readonly number[]) {
-  let totalCents = 0;
-  return dailyCents.map(cents => {
-    totalCents += cents;
-    return totalCents;
-  });
+export function availableSpendingMonths(transactions: readonly Transaction[], asOf: string) {
+  const months = [...new Set(transactions.filter(transaction => transaction.date <= asOf)
+    .map(transaction => transaction.date.slice(0, 7)))].sort();
+  return months;
 }
 
-export function spendingPace(spending: ReturnType<typeof spendingByMonth>, asOf: string) {
+export function comparisonMonths(asOf: string, completeMonths: readonly string[]) {
+  const month = asOf.slice(0, 7);
+  return [...new Set(completeMonths)].filter(period => /^\d{4}-(0[1-9]|1[0-2])$/.test(period) && period < month)
+    .sort().reverse().slice(0, 6);
+}
+
+export function spendingPace(transactions: readonly Transaction[], asOf: string, completeMonths: readonly string[], selectedTags?: ReadonlySet<string>, groups: readonly ReceivableGroup[] = [], requireEligibility = false, mode: "net" | "gross" = "net", hideTracked = false, selectedCategories?: ReadonlySet<string>, refundAsOf = asOf) {
   const month = asOf.slice(0, 7);
   const asOfDay = Number(asOf.slice(8));
-  const count = daysInMonth(month);
-  const current = cumulativeSpending(spending.get(month)?.dailyCents ?? []);
-  const history = previousMonths(month, 3).map(period =>
-    cumulativeSpending(spending.get(period)?.dailyCents ?? []),
-  );
+  const history = comparisonMonths(asOf, completeMonths);
+  const previous = previousMonths(month, 1)[0];
+  const spending = spendingByMonth(transactions, refundAsOf, selectedTags, groups, requireEligibility, mode, hideTracked, selectedCategories);
+  const cumulative = (period: string, day: number) => {
+    return (spending.get(period)?.dailyCents ?? []).slice(0, day).reduce((sum, cents) => sum + cents, 0);
+  };
 
-  return Array.from({ length: count }, (_, index) => {
-    // Carry a shorter month's closing total forward to the remaining calendar days.
-    const historicalCents = history.reduce(
-      (sum, period) => sum + (period[Math.min(index, period.length - 1)] ?? 0),
-      0,
-    );
+  return Array.from({ length: daysInMonth(month) }, (_, index) => {
+    const day = index + 1;
+    const historicalCents = history.reduce((sum, period) => sum + cumulative(period, day), 0);
     return {
-      day: index + 1,
-      currentCents: index < asOfDay ? current[index] ?? 0 : null,
-      averageCents: Math.round(historicalCents / history.length),
+      day,
+      currentCents: day <= asOfDay ? cumulative(month, day) : null,
+      previousCents: history.includes(previous) ? cumulative(previous, day) : null,
+      averageCents: history.length ? Math.round(historicalCents / history.length) : null,
     };
   });
 }
