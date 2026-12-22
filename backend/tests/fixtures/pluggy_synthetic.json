@@ -1,0 +1,17 @@
+{
+  "item": {"status": "UPDATED", "executionStatus": "SUCCESS", "lastUpdatedAt": "2026-11-14T12:00:00Z", "connector": {"id": 200}},
+  "accounts": [
+    {"id": "00000000-0000-0000-0000-000000000002", "itemId": "00000000-0000-0000-0000-000000000001", "type": "BANK", "subtype": "CHECKING_ACCOUNT", "name": "Conta fictícia", "number": "0000-0", "owner": "Pessoa fictícia", "taxNumber": "12345678901", "currencyCode": "BRL", "balance": 1250.35, "updatedAt": "2026-11-14T12:00:00Z", "creditData": null, "bankData": {"transferNumber": "077/0001/00001-0", "automaticallyInvestedBalance": 0, "closingBalance": 1250.35, "reservedBalances": null}},
+    {"id": "00000000-0000-0000-0000-000000000003", "itemId": "00000000-0000-0000-0000-000000000001", "type": "CREDIT", "subtype": "CREDIT_CARD", "name": "Cartão fictício", "number": "0000", "taxNumber": null, "currencyCode": "BRL", "balance": 0, "bankData": null, "creditData": {"creditLimit": 5000, "availableCreditLimit": 4400, "balanceDueDate": "2026-11-20", "balanceCloseDate": null, "minimumPayment": 60.50, "additionalCards": [{"number": "0000"}], "disaggregatedCreditLimits": []}}
+  ],
+  "bankTransactions": [
+    {"id": "00000000-0000-0000-0000-000000000004", "accountId": "00000000-0000-0000-0000-000000000002", "date": "2026-11-10T12:00:00Z", "description": "Pix para loja fictícia", "descriptionRaw": "PIX LOJA FICTICIA", "amount": -45.67, "currencyCode": "BRL", "status": "POSTED", "type": "DEBIT", "category": "Shopping", "categoryId": "synthetic-shopping", "operationType": "PIX", "creditCardMetadata": null, "paymentData": {"paymentMethod": "PIX", "payer": null, "receiver": {"name": "Loja fictícia", "documentNumber": {"type": "CNPJ", "value": "11222333000199"}}, "referenceNumber": null}},
+    {"id": "00000000-0000-0000-0000-000000000005", "accountId": "00000000-0000-0000-0000-000000000002", "date": "2026-11-11T12:00:00Z", "description": "Transferência fictícia", "descriptionRaw": "PIX MESMA TITULARIDADE", "amount": -100, "currencyCode": "BRL", "status": "POSTED", "type": "DEBIT", "category": "Same person transfer - PIX", "operationType": "PIX", "creditCardMetadata": null, "paymentData": {"paymentMethod": "PIX", "payer": null, "receiver": {"name": "Pessoa fictícia", "documentNumber": {"type": "CPF", "value": "12345678901"}}, "referenceNumber": null}}
+  ],
+  "cardTransactions": [
+    {"id": "00000000-0000-0000-0000-000000000006", "accountId": "00000000-0000-0000-0000-000000000003", "date": "2026-11-02T12:00:00Z", "description": "Mercado fictício", "descriptionRaw": "MERCADO FICTICIO", "amount": 75.25, "amountInAccountCurrency": null, "currencyCode": "BRL", "status": "POSTED", "type": "DEBIT", "category": "Groceries", "operationType": "COMPRA", "paymentData": null, "creditCardMetadata": {"cardNumber": "0000", "billId": "00000000-0000-0000-0000-000000000007", "billForecastDate": "2026-11", "billPostDate": "2026-11-02", "purchaseDate": "2026-11-02", "installmentNumber": 1, "totalInstallments": 3, "paymentType": "INSTALLMENT"}}
+  ],
+  "investments": [
+    {"id": "00000000-0000-0000-0000-000000000008", "itemId": "00000000-0000-0000-0000-000000000001", "name": "Fundo fictício", "type": "MUTUAL_FUND", "subtype": "FIXED_INCOME", "status": "ACTIVE", "currencyCode": "BRL", "balance": 2345.67, "amount": 2300.00, "amountWithdrawal": 2320.00, "quantity": 10.5, "value": 223.397, "taxes": 25.67, "taxes2": 0, "date": "2026-11-14", "lastTwelveMonthsRate": 8.755, "metadata": null, "dueDate": null}
+  ]
+}
