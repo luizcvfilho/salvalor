@@ -7,6 +7,7 @@ import { useSessionViewKey } from "../../components/layout/session-view-provider
 import { loadGoals, saveAllocation, saveGoal, simulateGoal, type Goal, type GoalData, type ProjectionResult } from "../../components/preview/goal-actions";
 import { useFinancialReports } from "../../data/financial-reports";
 import { formatAvailableMoney, formatMoney, formatNumericDate, parseAmount } from "../../lib/format";
+import { goalLiquidity } from "../../lib/goal-insights";
 import { CatalogDialog } from "./catalog-dialog";
 import "./catalog.css";
 
@@ -31,14 +32,16 @@ export function GoalsPage() {
         <p className="report-muted">Data de referência: {formatNumericDate(data.asOf)}. Avaliações com mais de 30 dias são sinalizadas.</p>
         <button className="report-button" type="button" onClick={() => setEditor("new")}>Nova meta</button>
         {data.goals.length === 0 && <p>Nenhuma meta cadastrada.</p>}
+        {!data.goals.some(goal => goal.emergency) && <p>Reserva de emergência ainda não cadastrada. Crie uma meta e marque como reserva de emergência.</p>}
         {data.goals.map(goal => <article key={goal.id}>
           <h3>{goal.name}{goal.emergency && " · Reserva de emergência"}</h3>
           <p>Objetivo: {formatMoney(goal.targetCents)} · Reservado: {formatAvailableMoney(goal.fundedCents)} · Falta: {formatAvailableMoney(goal.remainingCents)}{goal.targetDate && ` · Prazo: ${formatNumericDate(goal.targetDate)}`}</p>
           {goal.fundedCents === null && <p role="status">Um recurso está indisponível ou não cobre todas as alocações. Revise os valores.</p>}
-          {goal.allocations.length > 0 && <ul>{goal.allocations.map(item => {
-            const resource = data.resources.find(row => row.id === item.resourceId);
-            return <li key={item.resourceId}>{resource?.name ?? "Recurso indisponível"}: {formatMoney(item.amountCents)} · {item.liquidityDays === null ? "Liquidez não informada" : item.liquidityDays === 0 ? "Liquidez imediata" : `Liquidez em ${item.liquidityDays} dias`}{resource?.valuedOn && ` · avaliação em ${formatNumericDate(resource.valuedOn)}`}{resource?.stale && " · avaliação antiga"}{resource?.overlapPending && " · possível duplicação"}{resource?.excluded && (resource.referenceType === "included" ? ` · incluído em ${resource.referenceName}` : ` · duplicado de ${resource.referenceName}`)}{!item.available && " · indisponível"}</li>;
-          })}</ul>}
+          {goal.emergency && goal.remainingCents !== null && <p>Reserva, conforme valores cadastrados: {goal.remainingCents > 0 ? `faltam ${formatMoney(goal.remainingCents)} para atingir ${formatMoney(goal.targetCents)}.` : `valor destinado cobre a meta de ${formatMoney(goal.targetCents)}.`} Valor destinado: {formatMoney(goal.fundedCents ?? 0)}.</p>}
+          {goal.emergency && goal.allocations.some(item => { const resource = data.resources.find(row => row.id === item.resourceId); return !resource || resource.stale || !resource.valuedOn; }) && <p role="status">A reserva inclui recursos com avaliação antiga ou indisponível. Revise os valores antes de tomar decisões.</p>}
+          {goal.allocations.length > 0 && <div><p>Liquidez para a meta: prazo de resgate contado a partir de {formatNumericDate(data.asOf)}{goal.targetDate ? ` até ${formatNumericDate(goal.targetDate)}` : " · informe uma data na meta para comparar"}.</p><ul>{goalLiquidity(goal, data.resources, data.asOf).map(({ allocation: item, resource, status }) => <li key={item.resourceId}>
+            {resource?.name ?? "Recurso indisponível"} · {formatMoney(item.amountCents)}: {item.liquidityDays === null ? "liquidez pendente; informe em Destinar recursos" : item.liquidityDays === 0 ? "liquidez imediata" : `liquidez em ${item.liquidityDays} dias`}{status === "unavailable" ? " · avaliação antiga ou recurso indisponível; revise antes de avaliar o prazo" : status === "no_date" ? " · informe a data da meta para comparar" : status === "on_time" ? " · dentro do prazo" : status === "late" ? " · após o prazo" : ""}{resource?.valuedOn && ` · avaliação em ${formatNumericDate(resource.valuedOn)}`}{resource?.overlapPending && " · possível duplicação"}{resource?.excluded && (resource.referenceType === "included" ? ` · incluído em ${resource.referenceName}` : ` · duplicado de ${resource.referenceName}`)}.
+          </li>)}</ul></div>}
           <button className="report-button" type="button" onClick={() => setEditor(goal)}>Editar meta</button>{" "}
           <button className="report-button" type="button" onClick={() => setAllocation(goal)}>Destinar recursos</button>
         </article>)}

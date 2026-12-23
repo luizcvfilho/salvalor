@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 import psycopg
+from psycopg.types.json import Jsonb
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator
 
@@ -15,6 +16,43 @@ from app.manual_api import visible_text
 from app.pluggy_preview import owner_items, owner_snapshot, owner_snapshot_lock, response
 
 router = APIRouter(prefix="/_internal/pluggy/investments", include_in_schema=False)
+
+
+class ConcentrationPreferences(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: StrictBool
+    threshold: StrictInt = Field(ge=1, le=100)
+    excluded: list[str] = Field(max_length=1000)
+
+    @field_validator("excluded")
+    @classmethod
+    def valid_resources(cls, values):
+        if len(set(values)) != len(values) or any(not re.fullmatch(r"(?:manual|provider)-investment:[0-9a-fA-F-]{36}", value) for value in values):
+            raise ValueError("Invalid investment identifiers.")
+        return values
+
+
+@router.get("/concentration")
+def concentration_preferences(owner: UUID = Depends(auth.require_user)):
+    try:
+        with database.connect() as connection:
+            row = connection.execute("SELECT enabled, threshold, excluded FROM balsave.concentration_preferences WHERE user_id=%s", (owner,)).fetchone()
+    except (KeyError, psycopg.Error):
+        raise HTTPException(status_code=503, detail="Could not load concentration preferences") from None
+    return response(dict(zip(("enabled", "threshold", "excluded"), row)) if row else {"enabled": False, "threshold": 30, "excluded": []})
+
+
+@router.post("/concentration")
+def save_concentration_preferences(payload: ConcentrationPreferences, owner: UUID = Depends(auth.require_user)):
+    try:
+        with database.connect() as connection:
+            connection.execute("""INSERT INTO balsave.concentration_preferences (user_id, enabled, threshold, excluded)
+                VALUES (%s,%s,%s,%s) ON CONFLICT (user_id) DO UPDATE SET
+                enabled=EXCLUDED.enabled, threshold=EXCLUDED.threshold, excluded=EXCLUDED.excluded""",
+                (owner, payload.enabled, payload.threshold, Jsonb(payload.excluded)))
+    except (KeyError, psycopg.Error):
+        raise HTTPException(status_code=503, detail="Could not save concentration preferences") from None
+    return response({"saved": True})
 
 
 def decimal_value(value, *, positive):

@@ -13,6 +13,9 @@ import { useFinancialReports } from "../../data/financial-reports";
 import { formatAvailableMoney, formatMoney, formatNumericDate, formatPercent, formatSignedMoney } from "../../lib/format";
 import { ManualDialog, decimalInput } from "./manual-dialog";
 import styles from "./manual-ledger.module.css";
+import { ConcentrationInsights } from "./concentration-insights";
+import type { ConcentrationPreferences } from "../../components/preview/concentration-actions";
+import type { GoalData } from "../../components/preview/goal-actions";
 
 type Movement = { id: string; kind: "contribution" | "redemption"; quantity: string; amountCents: number; occurredOn: string; accountId: string | null };
 type Valuation = { id: string; price: string; pricedOn: string; estimated: boolean };
@@ -60,7 +63,7 @@ function PerformanceDetails({ performance, scope }: { performance: PortfolioPerf
   </>;
 }
 
-export function InvestmentsPage({ assets, unavailable, performance, performanceUnavailable }: { assets: ManualInvestment[]; unavailable: boolean; performance?: PortfolioPerformance; performanceUnavailable: boolean }) {
+export function InvestmentsPage({ assets, unavailable, performance, performanceUnavailable, concentration, goalData }: { assets: ManualInvestment[]; unavailable: boolean; performance?: PortfolioPerformance; performanceUnavailable: boolean; concentration: ConcentrationPreferences | null; goalData: GoalData | null }) {
   const router = useRouter();
   const { investments, manualLedgerAvailable, failedInvestments, failedConnections, connectionCount, live } = useFinancialReports();
   const [dialog, setDialog] = useState<Dialog>();
@@ -92,6 +95,7 @@ export function InvestmentsPage({ assets, unavailable, performance, performanceU
       {!all.length && !unavailable && <p className="report-muted">Nenhum investimento disponível. Adicione um ativo manual ou conecte uma instituição.</p>}
       {complete && total > 0 && <BreakdownList rows={categories.map(({ category, value }) => ({ key: category, label: category, value: `${formatMoney(value)} · ${formatPercent(value / total)}` }))} />}
     </SectionCard>
+    <ConcentrationInsights initial={concentration} data={goalData} />
     <SectionCard id="rentabilidade" title="Evolução e rentabilidade" description="Resultado da carteira ajustado por aportes e resgates.">
       {performanceUnavailable && <p className="report-muted" role="alert">Não foi possível carregar a rentabilidade. Atualize a página.</p>}
       {!performance && !performanceUnavailable && <p className="report-muted">Entre na sua conta para acompanhar a rentabilidade.</p>}
