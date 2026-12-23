@@ -1,5 +1,7 @@
 "use client";
 
+import { NetWorthSummary } from "../../components/details/net-worth-summary";
+
 import Box from "@mui/material/Box";
 import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
@@ -125,6 +127,7 @@ export function DashboardPage() {
       )}
       {!!failedInvestments && <p className="report-muted" role="status">Alguns investimentos estão indisponíveis. O saldo consolidado pode estar incompleto.</p>}
 
+      <NetWorthSummary />
       <div className="dashboard-overview">
         <SectionCard
           id="evolucao"

@@ -61,6 +61,9 @@ let investmentTesting;
 let manualInvestments;
 let missingProviderPerformance;
 let failedInvestmentTesting;
+let netWorthTesting;
+let netWorthDecision;
+let netWorthDebt;
 
 async function reset() {
   const connection = await pool.connect();
@@ -105,6 +108,9 @@ async function reset() {
   missingProviderPerformance = false;
   failedInvestmentTesting = false;
   manualInvestments = [];
+  netWorthTesting = false;
+  netWorthDecision = "unknown";
+  netWorthDebt = null;
 }
 await reset();
 
@@ -201,6 +207,7 @@ createServer(async (request, response) => {
     if (body.investmentTesting !== undefined) investmentTesting = body.investmentTesting;
     if (body.missingProviderPerformance !== undefined) missingProviderPerformance = body.missingProviderPerformance;
     if (body.failedInvestmentTesting !== undefined) failedInvestmentTesting = body.failedInvestmentTesting;
+    if (body.netWorthTesting !== undefined) netWorthTesting = body.netWorthTesting;
     return respond(response, 200, { saved: true });
   }
   if (request.headers["x-balsave-internal"] !== internalSecret) return respond(response, 403, { detail: "Internal access required" });
@@ -226,6 +233,31 @@ createServer(async (request, response) => {
   }
   if (path === "snapshot" && request.method === "GET") {
     return snapshotUnavailable ? respond(response, 503, { detail: "Provider unavailable" }) : respond(response, 200, snapshot());
+  }
+  if (netWorthTesting && path?.startsWith("net-worth?asOf=") && request.method === "GET") {
+    const manualId = "manual-account:10000000-0000-0000-0000-000000000004";
+    const providerId = `provider-account:${accountId}`;
+    const cardId = "provider-card:10000000-0000-0000-0000-000000000005";
+    const component = (id, name, kind, amountCents, source, estimated = false) => ({ id, name, kind, amountCents, source, estimated,
+      valuedOn: "2026-11-20", includedIn: null, duplicateOf: null, excluded: false, available: true, stale: false });
+    const manual = component(manualId, "Conta manual", "asset", 10000, "manual_account");
+    if (netWorthDecision === "duplicate") { manual.excluded = true; manual.duplicateOf = providerId; }
+    const components = [manual, component(providerId, "Conta conectada", "asset", 20000, "open_finance"),
+      component(cardId, "Cartão conectado", "liability", netWorthDebt ?? 3000, netWorthDebt === null ? "open_finance" : "manual_card_debt", netWorthDebt === null)];
+    const complete = netWorthDecision !== "unknown";
+    if (!complete) components.push({ ...component("provider:overlap", "Possível sobreposição", "asset", null, "open_finance"), available: false });
+    const report = { asOf: "2026-11-20", capturedOn: "2026-11-20", assetsCents: netWorthDecision === "duplicate" ? 20000 : 30000,
+      liabilitiesCents: netWorthDebt ?? 3000, netWorthCents: complete ? (netWorthDecision === "duplicate" ? 20000 : 30000) - (netWorthDebt ?? 3000) : null,
+      complete, components, overlapCandidates: [{ manualId, manualName: "Conta manual", providerId, providerName: "Conta conectada", decision: netWorthDecision }] };
+    return respond(response, 200, { report, history: [], valuations: [] });
+  }
+  if (netWorthTesting && path === "net-worth/overlap" && request.method === "POST") {
+    netWorthDecision = body.decision;
+    return respond(response, 200, { saved: true });
+  }
+  if (netWorthTesting && path === "net-worth/card-debt" && request.method === "POST") {
+    netWorthDebt = body.amountCents;
+    return respond(response, 200, { saved: true });
   }
   if (path?.startsWith("budgets?month=") && request.method === "GET") {
     const month = new URL(request.url, "http://localhost").searchParams.get("month");

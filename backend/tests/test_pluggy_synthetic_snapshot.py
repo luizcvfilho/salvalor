@@ -62,6 +62,7 @@ class SyntheticPluggySnapshotTests(TestCase):
         self.assertEqual(result["investments"][0]["balanceCents"], 234567)
         self.assertEqual(result["investments"][0]["fund"]["lastTwelveMonthsRateBps"], 876)
         self.assertEqual(len(result["cards"]), 1)
+        self.assertEqual((result["cards"][0]["debtEstimateCents"], result["cards"][0]["debtEstimateAsOf"]), (60000, "2026-11-14"))
         entries = {entry["name"]: entry for entry in result["transactions"]}
         self.assertEqual((entries["Pix para loja fictícia"]["kind"], entries["Pix para loja fictícia"]["amountCents"],
                           entries["Pix para loja fictícia"]["paymentMethod"]), ("expense", 4567, "pix"))
@@ -86,6 +87,14 @@ class SyntheticPluggySnapshotTests(TestCase):
         self.assertEqual((result["failedConnections"], result["failedInvestments"]), (0, 1))
         self.assertEqual((len(result["accounts"]), len(result["cards"]), len(result["transactions"])), (1, 1, 3))
         self.assertEqual(result["investments"], [])
+
+    def test_card_credit_and_missing_amount_are_not_fabricated(self):
+        card = self.data["accounts"][1]
+        card["balance"] = Decimal("-12.34")
+        self.assertEqual(self.snapshot()["cards"][0]["debtEstimateCents"], -1234)
+        card["balance"] = None
+        card["creditData"] = {}
+        self.assertIsNone(self.snapshot()["cards"][0]["debtEstimateCents"])
 
     def test_foreign_account_cursor_rejects_the_connection(self):
         request = self.request

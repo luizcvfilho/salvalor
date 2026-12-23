@@ -469,6 +469,12 @@ def load_item(
         entries.extend(account_entries.values())
         if card:
             card_data = normalize_card(raw, account_id, bank)
+            reported_balance = cents(raw.get("balance"))
+            used_limit = card_data["usedCents"]
+            card_data["debtEstimateCents"] = (max(reported_balance or 0, used_limit)
+                if used_limit is not None and used_limit >= 0 and (reported_balance is None or reported_balance >= 0)
+                else reported_balance)
+            card_data["debtEstimateAsOf"] = calendar_date(raw.get("updatedAt")) or (synced_through.isoformat() if synced_through else None)
             card_data["installments"] = planned_installments(installments.values(), synced_through)
             cards.append(card_data)
         if not card:

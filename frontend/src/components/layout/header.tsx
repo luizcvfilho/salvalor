@@ -13,7 +13,7 @@ const sections = [
   { href: "/lancamentos", label: "Extrato", mobile: "Extrato", routes: ["/lancamentos", "/a-receber"], icon: "statement" },
   { href: "/gastos", label: "Gastos", mobile: "Gastos", routes: ["/gastos", "/orcamentos"], icon: "spending" },
   { href: "/classificacoes", label: "Classificações", mobile: "Classificações", routes: ["/classificacoes", "/categorias", "/etiquetas"], icon: "classifications" },
-  { href: "/contas", label: "Contas", mobile: "Contas", routes: ["/contas", "/cartoes", "/conexoes", "/investimentos"], icon: "accounts" },
+  { href: "/contas", label: "Contas", mobile: "Contas", routes: ["/contas", "/cartoes", "/conexoes", "/investimentos", "/patrimonio"], icon: "accounts" },
   { href: "/simulador", label: "Simulador", mobile: "Simular", routes: ["/simulador"], icon: "calculator" },
 ] as const;
 
