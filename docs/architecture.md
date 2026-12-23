@@ -93,3 +93,30 @@ For manual-only portfolios, the report covers the previous month-end through the
 Pluggy buy, sell, interest distribution and amortization movements use provider-reported net cash where available, with gross amounts as a fallback. Interest credited to an investment is return, not an external contribution; interest paid out is an external withdrawal. Provider-reported tax movements affect the net valuation rather than being treated as external deposits or withdrawals. Matched transfers between investments are excluded; unmatched investment transfers and possible matching manual transfers make the calculation unavailable. The provider does not guarantee complete transaction history within the 365-day window; Open Finance and consolidated metrics are explicitly identified as estimates, with a warning about missing movements. The existing reverse-movement estimates are not substituted for performance valuations. For accurate reconstruction, retain valuations and flows for the full period and establish whether amounts include the same taxes and fees. Pluggy data availability varies by institution.
 
 The investments screen filters the report by all investments, manual assets only, or Open Finance only. Each scope uses its own valuations and external flows; the manual and Open Finance results are partial views, not consolidated returns. Each scope reports insufficient history independently.
+
+## Goal planning
+
+Goals and allocations belong to the authenticated owner. Allocations refer to
+manual or Open Finance bank accounts and investment positions and use integer cents. A
+transaction-scoped owner lock serializes allocation changes. The sum allocated
+from a resource cannot exceed its latest balance at the reporting date. If the
+balance later falls below the allocated total, affected goals show funding as
+unavailable until allocations are corrected. Investments without a usable
+valuation are unavailable; valuations over 30 days old are flagged. Liquidity is
+an optional user-entered number of days per allocation. Missing data is not
+interpreted as immediate liquidity. Open Finance balances are virtual references; allocations never change provider
+balances. Linked investments included in accounts and confirmed duplicate manual
+records are excluded. Unresolved overlap decisions block affected allocations.
+If provider data fails or balances are missing, the planning total and available
+amount are unavailable. If allocations exceed a balance, the total remains
+available but the unallocated amount is unavailable. Old valuations are
+shown with their dates. The dashboard planning balance includes eligible accounts
+and investment positions, not separately recorded assets or card balances.
+
+The current goal state uses the current local reporting date; allocations are not
+historical records. Simulations are independent of saved allocations. They use
+integer cents and decimal arithmetic, monthly return followed by a contribution on
+monthly anniversaries, with month-end dates clamped to the last day. Required
+contributions round up to the next cent; intermediate balances are not rounded.
+The supported horizon is 1,200 months, with a nonnegative explicit monthly rate
+of up to 100%. A zero rate is the default and is not a return forecast.

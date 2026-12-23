@@ -1,5 +1,6 @@
 "use client";
 
+import { GoalsSummary } from "../../components/details/goals-summary";
 import { NetWorthSummary } from "../../components/details/net-worth-summary";
 
 import Box from "@mui/material/Box";
@@ -260,6 +261,7 @@ export function DashboardPage() {
           compareToReference={comparisonCount > 0}
         /></>}
       </SectionCard>
+      <GoalsSummary />
       <FinancialFooter live={live} manualLedgerAvailable={manualLedgerAvailable} connectionCount={connectionCount} />
     </main>
   );

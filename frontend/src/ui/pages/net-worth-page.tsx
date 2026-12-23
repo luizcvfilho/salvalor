@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { SectionCard } from "../../components/cards/section-card";
 import { ReportLayout } from "../../components/details/report-layout";
@@ -29,6 +30,7 @@ export function NetWorthPage() {
   }, [day, live, revision]);
   const items = data?.valuations.filter((value, index, all) => all.findIndex(item => item.id === value.id) === index) ?? [];
   return <ReportLayout title="Patrimônio" description="Acompanhe bens, investimentos e dívidas por data." dashboardMonth={null}>
+    <p><Link className="report-link" href="/metas">Ver metas financeiras</Link></p>
     <SectionCard id="patrimonio" title="Patrimônio líquido" description="Ativos menos dívidas, na data escolhida.">
       <label className="report-field"><span>Data de referência</span><input type="date" min="1900-01-01" max={asOf} value={day} onChange={event => { if (event.target.value) setDay(event.target.value); }} /></label>
       {!live ? <p className="report-muted">Entre na sua conta para acompanhar seu patrimônio.</p> : data === undefined ? <p role="status">Carregando patrimônio…</p> : data === null ? <p role="alert">Não foi possível carregar o patrimônio.</p> : <>

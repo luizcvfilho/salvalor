@@ -412,6 +412,7 @@ def load_item(
                 "name": label(raw.get("name")) or "Conta bancária",
                 "balanceCents": balance,
                 "asOf": calendar_date(raw.get("updatedAt")) or as_of,
+                "_balanceValuedOn": calendar_date(raw.get("updatedAt")),
                 "automaticBalanceCents": automatic_balance,
                 "includedAutomaticBalanceCents": automatic_balance if includes_automatic_investment and automatic_balance else None,
                 "_owner": tax_document(raw.get("taxNumber")),

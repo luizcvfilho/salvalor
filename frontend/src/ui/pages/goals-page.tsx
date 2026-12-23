@@ -1,0 +1,143 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { SectionCard } from "../../components/cards/section-card";
+import { ReportLayout } from "../../components/details/report-layout";
+import { useSessionViewKey } from "../../components/layout/session-view-provider";
+import { loadGoals, saveAllocation, saveGoal, simulateGoal, type Goal, type GoalData, type ProjectionResult } from "../../components/preview/goal-actions";
+import { useFinancialReports } from "../../data/financial-reports";
+import { formatAvailableMoney, formatMoney, formatNumericDate, parseAmount } from "../../lib/format";
+import { CatalogDialog } from "./catalog-dialog";
+import "./catalog.css";
+
+const moneyInput = (cents: number) => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, "0")}`;
+
+export function GoalsPage() {
+  const { live, asOf } = useFinancialReports();
+  const [data, setData] = useState<GoalData | null>();
+  const [revision, setRevision] = useState(0);
+  const [editor, setEditor] = useState<Goal | "new">();
+  const [allocation, setAllocation] = useState<Goal>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Revision reloads after saving.
+  useEffect(() => {
+    let active = true;
+    if (live) loadGoals().then(result => { if (active) setData(result); }).catch(() => { if (active) setData(null); });
+    return () => { active = false; };
+  }, [live, revision]);
+  const saved = () => { setEditor(undefined); setAllocation(undefined); setRevision(value => value + 1); };
+  return <ReportLayout title="Metas" description="Organize objetivos e acompanhe os recursos reservados." dashboardMonth={null}>
+    <SectionCard id="metas" title="Suas metas" description="Destinações virtuais para contas e investimentos, sem movimentar dinheiro.">
+      {!live ? <p>Entre na sua conta para acompanhar metas.</p> : data === undefined ? <p role="status">Carregando metas…</p> : data === null ? <p role="alert">Não foi possível carregar as metas.</p> : <>
+        <p className="report-muted">Data de referência: {formatNumericDate(data.asOf)}. Avaliações com mais de 30 dias são sinalizadas.</p>
+        <button className="report-button" type="button" onClick={() => setEditor("new")}>Nova meta</button>
+        {data.goals.length === 0 && <p>Nenhuma meta cadastrada.</p>}
+        {data.goals.map(goal => <article key={goal.id}>
+          <h3>{goal.name}{goal.emergency && " · Reserva de emergência"}</h3>
+          <p>Objetivo: {formatMoney(goal.targetCents)} · Reservado: {formatAvailableMoney(goal.fundedCents)} · Falta: {formatAvailableMoney(goal.remainingCents)}{goal.targetDate && ` · Prazo: ${formatNumericDate(goal.targetDate)}`}</p>
+          {goal.fundedCents === null && <p role="status">Um recurso está indisponível ou não cobre todas as alocações. Revise os valores.</p>}
+          {goal.allocations.length > 0 && <ul>{goal.allocations.map(item => {
+            const resource = data.resources.find(row => row.id === item.resourceId);
+            return <li key={item.resourceId}>{resource?.name ?? "Recurso indisponível"}: {formatMoney(item.amountCents)} · {item.liquidityDays === null ? "Liquidez não informada" : item.liquidityDays === 0 ? "Liquidez imediata" : `Liquidez em ${item.liquidityDays} dias`}{resource?.valuedOn && ` · avaliação em ${formatNumericDate(resource.valuedOn)}`}{resource?.stale && " · avaliação antiga"}{resource?.overlapPending && " · possível duplicação"}{resource?.excluded && (resource.referenceType === "included" ? ` · incluído em ${resource.referenceName}` : ` · duplicado de ${resource.referenceName}`)}{!item.available && " · indisponível"}</li>;
+          })}</ul>}
+          <button className="report-button" type="button" onClick={() => setEditor(goal)}>Editar meta</button>{" "}
+          <button className="report-button" type="button" onClick={() => setAllocation(goal)}>Destinar recursos</button>
+        </article>)}
+      </>}
+    </SectionCard>
+    {live && <Simulation asOf={asOf} />}
+    {editor && <GoalEditor goal={editor === "new" ? undefined : editor} saved={saved} close={() => setEditor(undefined)} />}
+    {allocation && data && <AllocationEditor goal={allocation} data={data} saved={saved} close={() => setAllocation(undefined)} />}
+  </ReportLayout>;
+}
+
+function GoalEditor({ goal, saved, close }: { goal?: Goal; saved: () => void; close: () => void }) {
+  const viewKey = useSessionViewKey();
+  const [id] = useState(() => goal?.id ?? crypto.randomUUID());
+  const [name, setName] = useState(goal?.name ?? "");
+  const [amount, setAmount] = useState(goal ? moneyInput(goal.targetCents) : "");
+  const [day, setDay] = useState(goal?.targetDate ?? "");
+  const [emergency, setEmergency] = useState(goal?.emergency ?? false);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  return <CatalogDialog title={goal ? "Editar meta" : "Nova meta"} onClose={close}>
+    <form className="catalog-dialog-form" onSubmit={event => {
+      event.preventDefault();
+      const cents = parseAmount(amount);
+      if (!cents || cents > 100_000_000_000_000) { setError("Informe um valor válido maior que zero."); return; }
+      start(async () => { if (await saveGoal(viewKey, { id, name, targetCents: cents, targetDate: day || null, emergency })) saved(); else setError("Não foi possível salvar. Confira os dados; só pode existir uma reserva de emergência."); });
+    }}>
+      <label className="report-field"><span>Nome</span><input required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
+      <label className="report-field"><span>Valor desejado em reais</span><input required inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+      <label className="report-field"><span>Data desejada (opcional)</span><input type="date" min="1900-01-01" value={day} onChange={event => setDay(event.target.value)} /></label>
+      <label><input type="checkbox" checked={emergency} onChange={event => setEmergency(event.target.checked)} /> Reserva de emergência</label>
+      {error && <p role="alert">{error}</p>}
+      <div className="catalog-dialog-actions"><button className="report-button" disabled={pending} type="submit">Salvar</button><button className="report-button" type="button" disabled={pending} onClick={close}>Cancelar</button></div>
+    </form>
+  </CatalogDialog>;
+}
+
+function AllocationEditor({ goal, data, saved, close }: { goal: Goal; data: GoalData; saved: () => void; close: () => void }) {
+  const viewKey = useSessionViewKey();
+  const options = [...data.resources, ...goal.allocations.filter(item => !data.resources.some(resource => resource.id === item.resourceId)).map(item => ({ id: item.resourceId, name: "Recurso indisponível", amountCents: null, valuedOn: null, stale: false, allocatedCents: item.amountCents, overallocated: true, source: "", eligible: false, excluded: false, referenceName: null, referenceType: null, overlapPending: false }))];
+  const [resourceId, setResourceId] = useState(options.find(resource => resource.eligible)?.id ?? options[0]?.id ?? "");
+  const selected = options.find(resource => resource.id === resourceId);
+  const existing = goal.allocations.find(item => item.resourceId === resourceId);
+  const [amount, setAmount] = useState(existing ? moneyInput(existing.amountCents) : "");
+  const [liquidity, setLiquidity] = useState(existing?.liquidityDays?.toString() ?? "");
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  return <CatalogDialog title={`Destinar recursos: ${goal.name}`} onClose={close}>
+    <form className="catalog-dialog-form" onSubmit={event => {
+      event.preventDefault();
+      const cents = parseAmount(amount);
+      const days = liquidity === "" ? null : Number(liquidity);
+      if (cents === undefined || !resourceId || (days !== null && (!Number.isInteger(days) || days < 0 || days > 36500))) { setError("Confira o valor e o prazo de liquidez."); return; }
+      start(async () => { if (await saveAllocation(viewKey, { goalId: goal.id, resourceId, amountCents: cents, liquidityDays: days })) saved(); else setError("Não foi possível salvar. Confira o saldo disponível e sua sessão."); });
+    }}>
+      <label className="report-field"><span>Conta ou investimento</span><select required value={resourceId} onChange={event => { const id = event.target.value; const row = goal.allocations.find(item => item.resourceId === id); setResourceId(id); setAmount(row ? moneyInput(row.amountCents) : ""); setLiquidity(row?.liquidityDays?.toString() ?? ""); }}><option value="" disabled>Selecione</option>{options.map(resource => <option key={resource.id} value={resource.id}>{resource.name} · {resource.source === "open_finance" ? "Open Finance" : "Manual"}{!resource.eligible ? " · indisponível" : ""}</option>)}</select></label>
+      {selected && <p>Saldo: {formatAvailableMoney(selected.amountCents)} · Total destinado: {formatMoney(selected.allocatedCents)}{selected.valuedOn && ` · avaliação em ${formatNumericDate(selected.valuedOn)}`}{selected.stale && " · avaliação antiga"}</p>}
+      {selected?.overlapPending && <p role="status">Possível duplicação. Verifique as escolhas em Patrimônio antes de destinar.</p>}
+      {selected?.excluded && <p role="status">{selected.referenceType === "included" ? `Este recurso já está incluído em ${selected.referenceName}.` : `Este recurso foi identificado como duplicado de ${selected.referenceName}.`} Destine pelo recurso principal.</p>}
+      {selected && !selected.eligible && !selected.excluded && !selected.overlapPending && <p role="status">Saldo ou conexão indisponível. Você pode informar zero para remover uma destinação existente.</p>}
+      <label className="report-field"><span>Valor destinado em reais (zero remove)</span><input required inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+      <label className="report-field"><span>Liquidez em dias (opcional; zero para imediata)</span><input type="number" min="0" max="36500" step="1" value={liquidity} onChange={event => setLiquidity(event.target.value)} /></label>
+      {error && <p role="alert">{error}</p>}
+      <div className="catalog-dialog-actions"><button className="report-button" disabled={pending || !resourceId} type="submit">Salvar</button><button className="report-button" type="button" disabled={pending} onClick={close}>Cancelar</button></div>
+    </form>
+  </CatalogDialog>;
+}
+
+function Simulation({ asOf }: { asOf: string }) {
+  const viewKey = useSessionViewKey();
+  const [target, setTarget] = useState("");
+  const [saved, setSaved] = useState("0");
+  const [mode, setMode] = useState<"date" | "contribution">("date");
+  const [day, setDay] = useState("");
+  const [monthly, setMonthly] = useState("");
+  const [rate, setRate] = useState("0");
+  const [result, setResult] = useState<ProjectionResult | null>();
+  const requestVersion = useRef(0);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  return <SectionCard id="simulacao" title="Simular uma meta" description="A simulação não altera suas metas nem os valores destinados.">
+    <form className="catalog-dialog-form" onChange={() => { requestVersion.current += 1; setResult(undefined); }} onSubmit={event => {
+      event.preventDefault();
+      const targetCents = parseAmount(target), savedCents = parseAmount(saved), monthlyCents = mode === "contribution" ? parseAmount(monthly) : null;
+      const rateBps = rate.trim() ? parseAmount(rate) : 0;
+      if (!targetCents || savedCents === undefined || monthlyCents === undefined || rateBps === undefined || rateBps > 10000 || (mode === "date" && (!day || day < asOf))) { setError("Confira os valores, a taxa e a data informada."); return; }
+      setError(""); setResult(undefined);
+      const version = ++requestVersion.current;
+      start(async () => { const value = await simulateGoal(viewKey, { asOf, targetCents, savedCents, monthlyCents, targetDate: mode === "date" ? day : null, monthlyRateBps: rateBps }); if (version !== requestVersion.current) return; if (value) setResult(value); else setError("Não foi possível calcular. Confira os dados e tente novamente."); });
+    }}>
+      <label className="report-field"><span>Valor desejado em reais</span><input required inputMode="decimal" value={target} onChange={event => setTarget(event.target.value)} /></label>
+      <label className="report-field"><span>Valor já guardado em reais</span><input required inputMode="decimal" value={saved} onChange={event => setSaved(event.target.value)} /></label>
+      <label className="report-field"><span>Calcular</span><select value={mode} onChange={event => setMode(event.target.value as typeof mode)}><option value="date">Aporte mensal para uma data</option><option value="contribution">Prazo para um aporte mensal</option></select></label>
+      {mode === "date" ? <label className="report-field"><span>Data desejada</span><input required type="date" min={asOf} value={day} onChange={event => setDay(event.target.value)} /></label> : <label className="report-field"><span>Aporte mensal em reais</span><input required inputMode="decimal" value={monthly} onChange={event => setMonthly(event.target.value)} /></label>}
+      <label className="report-field"><span>Rendimento mensal estimado em % (opcional)</span><input inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} /></label>
+      <p className="report-muted">Data inicial: {formatNumericDate(asOf)}. Rendimento e aporte ocorrem mensalmente; valores não são arredondados entre meses. O aporte necessário é arredondado para cima ao centavo.</p>
+      {error && <p role="alert">{error}</p>}
+      <button className="report-button" disabled={pending} type="submit">Calcular</button>
+      {result && <p role="status">{result.status === "complete" ? "O valor já cobre a meta." : result.status === "insufficient_time" ? "Não há um mês completo até a data escolhida." : result.status === "outside_range" ? "A data está além do limite de 100 anos da simulação." : result.status === "unreachable" ? "A meta não é alcançada em até 100 anos com estes valores." : mode === "date" ? `Aporte necessário: ${formatMoney(result.monthlyCents ?? 0)} por mês, durante ${result.months} meses.` : `Prazo estimado: ${result.months} meses, até ${result.reachedOn ? formatNumericDate(result.reachedOn) : "data indisponível"}.`}</p>}
+    </form>
+  </SectionCard>;
+}
