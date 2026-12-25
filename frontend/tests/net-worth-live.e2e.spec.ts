@@ -23,3 +23,27 @@ test("confirms overlap and replaces a connected-card estimate", async ({ page, r
   await page.reload();
   await expect(page.getByText("R$ 159,99", { exact: true })).toBeVisible();
 });
+
+test("preserves an allocation draft and saves after confirming the dialog", async ({ page, request, isMobile }) => {
+  await request.post("http://127.0.0.1:8106/reset");
+  await request.post("http://127.0.0.1:8106/controls", { data: { goalsTesting: true } });
+  await page.goto("/acesso");
+  await page.getByLabel("E-mail").fill("browser-owner@category-e2e.example.test");
+  await page.getByLabel("Senha", { exact: true }).fill("balsave-category-browser-tests-only-password");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/metas");
+  await page.getByRole("button", { name: "Destinar recursos" }).click();
+  const editor = page.getByRole("dialog", { name: "Destinar recursos: Viagem" });
+  const editorBox = await editor.boundingBox();
+  if (isMobile) expect(editorBox?.width).toBe(page.viewportSize()?.width);
+  await editor.getByLabel("Valor destinado em reais (zero remove)").fill("50,00");
+  await page.keyboard.press("Escape");
+  const confirm = page.getByRole("dialog", { name: "Descartar alterações?" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(editor.getByLabel("Valor destinado em reais (zero remove)")).toHaveValue("50,00");
+  await editor.getByRole("button", { name: "Salvar" }).click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByText(/Reservado: R\$\s*50,00/)).toBeVisible();
+});

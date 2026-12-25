@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@mui/material/Button";
+
+import { NativeSelectField } from "./native-select-field";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ReportInvestment } from "../../data/financial-data";
@@ -32,17 +35,14 @@ export function InvestmentDetail({ investment, portfolio = false }: { investment
           setDraft(undefined);
         }
       })}>
-        <label className="report-field">
-          <span>Este investimento já está incluído no saldo de uma conta?</span>
-          <select value={accountId} disabled={pending} onChange={event => {
+        <NativeSelectField label="Este investimento já está incluído no saldo de uma conta?" value={accountId} disabled={pending} onChange={event => {
             setDraft(event.target.value);
             setStatus(undefined);
           }}>
             <option value="">Posição separada</option>
             {accounts.map(account => <option value={account.id} key={account.id}>Incluído em {account.bank} · {account.name}</option>)}
-          </select>
-        </label>
-        <button className="report-button" type="submit" disabled={pending || accountId === savedAccount}>Salvar composição</button>
+          </NativeSelectField>
+        <Button variant="outlined" className="report-button" type="submit" disabled={pending || accountId === savedAccount}>Salvar composição</Button>
       </form>}
       {status === "saved" && <p className="report-muted" role="status">Composição salva.</p>}
       {status === "error" && <p className="report-muted" role="alert">Não foi possível salvar a composição. Tente novamente.</p>}

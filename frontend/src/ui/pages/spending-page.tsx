@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { SectionNavigation } from "../../components/details/section-navigation";
 import { useState } from "react";
 import { BreakdownList } from "../../components/cards/breakdown-list";
 import { SectionCard } from "../../components/cards/section-card";
 import { LineChart } from "../../components/charts/line-chart";
 import { SpendingCategoryList } from "../../components/dashboard/spending-categories";
-import { matchesSearch, PeriodFields, ReportMultiSelect, ReportSelect, SearchField, usePeriod } from "../../components/details/report-filters";
-import { ReportLayout, ReportNavigation } from "../../components/details/report-layout";
+import { matchesSearch, PeriodFields, ReportMultiSelect, ReportPeriodSelect, ReportSelect, SearchField, usePeriod } from "../../components/details/report-filters";
+import { ReportLayout } from "../../components/details/report-layout";
 import { ReportMetrics } from "../../components/details/report-metrics";
 import { useReportQuery } from "../../components/details/report-query";
 import { TagFilter, useTagFilter } from "../../components/details/tag-filter";
@@ -24,7 +25,7 @@ const purchaseTypeOptions = [
 ];
 
 export function SpendingPage() {
-  const { params, href, update } = useReportQuery();
+  const { params, update } = useReportQuery();
   const tagFilter = useTagFilter(params);
   const rhythm = params.get("aba") === "ritmo";
   const dashboardMonth = params.get("painelMes");
@@ -38,14 +39,10 @@ export function SpendingPage() {
       controls={(!rhythm || tagFilter.tags.length > 0) && (
         <div className="report-filters report-heading-filters">
           {!rhythm && <PeriodFields period={period} update={update} compact />}
-          <TagFilter tags={tagFilter.tags} selected={tagFilter.selected} update={update} />
+          <TagFilter tags={tagFilter.tags} selected={tagFilter.selected} onChange={values => update({ etiquetas: values.join(",") || undefined })} />
         </div>
       )}>
-      <ReportNavigation label="Detalhes de gastos" options={[
-        { label: "Por categoria", href: href({ aba: undefined }), active: !rhythm },
-        { label: "Ritmo de gastos", href: href({ aba: "ritmo" }), active: rhythm },
-        { label: "Orçamentos", href: "/orcamentos", active: false },
-      ]} />
+      <SectionNavigation section="gastos" label="Detalhes de gastos" />
       {rhythm ? <SpendingRhythm tagFilter={tagFilter} /> : <CategoryExpenses period={period} tagFilter={tagFilter} />}
     </ReportLayout>
   );
@@ -206,7 +203,7 @@ function SpendingRhythm({ tagFilter }: { tagFilter: ReturnType<typeof useTagFilt
     <>
       <SectionCard id="ritmo-detalhe" title={gross ? "Gasto bruto acumulado" : "Gasto líquido acumulado"}>
         <div className="report-filters">
-          <ReportSelect label="Mês" value={month} options={monthOptions} onChange={value => update({ ritmoMes: value, dia: undefined })} />
+          <ReportPeriodSelect labeled label="Mês" value={month} options={monthOptions} onChange={value => update({ ritmoMes: value, dia: undefined })} />
           <ReportMultiSelect label="Categoria" placeholder="Todas as categorias" selectionLabel="Categorias"
             selected={selectedCategories} options={expenseCategoryOptions} onChange={values => update({ categoria: values })} labeled />
           <ReportSelect label="Valor" value={gross ? "bruto" : "liquido"} options={[

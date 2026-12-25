@@ -24,7 +24,7 @@ async function authenticate(mode: "register" | "login", form: FormData) {
   if (status === 401 || status === 400 || status === 422) return invalid;
   if (status === 409) return "Este e-mail já está cadastrado.";
   if (status === 429) return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
-  if (status === 403) return "Abra o Balsave pelo endereço configurado e tente novamente.";
+  if (status === 403) return "Abra o SalValor pelo endereço configurado e tente novamente.";
   return "Não foi possível acessar sua conta. Tente novamente em instantes.";
 }
 

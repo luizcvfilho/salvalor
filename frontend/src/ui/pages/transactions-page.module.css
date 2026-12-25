@@ -87,12 +87,31 @@
   gap: 5px;
 }
 
+.desktopTags { display: contents; }
+
+.ledger .mobileFilters {
+  display: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--panel-surface);
+  color: var(--ink);
+}
+
+.mobileFilters::before { display: none; }
+.mobileFilters :global(.MuiAccordionSummary-root) { min-height: 44px; font-size: .875rem; font-weight: 650; }
+.mobileFilters :global(.MuiAccordionSummary-expandIconWrapper) { color: var(--muted); }
+.mobileFilterFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mobileFilterFields :global(.report-field) { font-size: .75rem; }
+.previewCount { padding: 0 16px; color: var(--muted); font-size: .8125rem; }
+.mobileFilterActions { flex-wrap: wrap; gap: 4px; padding: 8px 12px 12px; }
+.mobileFilterActions :global(.MuiButton-root) { min-height: 44px; padding-inline: 8px; text-transform: none; }
+
 @media (max-width: 760px) {
   .ledger { gap: 14px; }
-  .primaryFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .panelHeading { padding: 15px 88px 15px 15px; }
-  .secondaryFilters summary { inset-inline-end: 12px; font-size: .7rem; }
-  .secondaryFilters > div { padding-inline: 15px; }
+  .primaryFilters { grid-template-columns: minmax(0, 1fr); }
+  .desktopTags, .primaryFilters > :not(:first-child), .secondaryFilters { display: none; }
+  .ledger .mobileFilters { display: block; }
+  .panelHeading { padding: 15px; }
   .ledger :global(.report-metrics) { gap: 6px; }
   .ledger :global(.report-metrics > div) { padding: 10px 8px; }
   .ledger :global(.report-metrics dt) { font-size: .805rem; }

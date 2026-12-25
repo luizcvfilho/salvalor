@@ -1,6 +1,8 @@
 "use client";
 
+import NativeSelect from "@mui/material/NativeSelect";
 import Button from "@mui/material/Button";
+import { ReportField, ReportInput } from "../../components/details/report-input";
 import Link from "next/link";
 import { type SubmitEvent, useState } from "react";
 import { SectionCard } from "../../components/cards/section-card";
@@ -151,50 +153,50 @@ export function PurchaseSimulator({ today, sources, demo }: { today: string; sou
       {demo && <p className="report-muted">Saldos e fundos de demonstração.</p>}
       <form noValidate onSubmit={calculate} onInput={() => { setResult(undefined); setError(undefined); }}>
         <fieldset className={styles.fields} disabled={pending}>
-          <label>Preço à vista (R$)<input name="cash" inputMode="decimal" maxLength={16} required /></label>
+          <ReportField>Preço à vista (R$)<ReportInput name="cash" inputMode="decimal" maxLength={16} required /></ReportField>
           <div className={styles.source}>
             <label htmlFor="origem-caixa">Origem do caixa inicial</label>
-            <select id="origem-caixa" value={cashSource} onChange={event => setCashChoice(event.target.value)}
+            <NativeSelect className="report-input" id="origem-caixa" value={cashSource} onChange={event => setCashChoice(event.target.value)}
               aria-describedby="origem-caixa-ajuda">
               <option value="total" disabled={totalCents === null}>Saldo total</option>
               {sources?.banks.map(({ bank }) => <option key={bank} value={`bank:${bank}`}>{bank}</option>)}
               <option value="manual">Informar valor</option>
-            </select>
+            </NativeSelect>
             <small id="origem-caixa-ajuda" aria-live="polite">
               {syncedCashCents !== null && sources ? `${formatMoney(syncedCashCents)} · Saldo de ${formatDate(sources.asOf)}` :
                 totalCents === null ? "Saldo total indisponível para a simulação." : ""}
             </small>
-            {cashSource === "manual" && <label>Caixa inicial (R$)
-              <input name="initial" inputMode="decimal" maxLength={16} aria-describedby="caixa-ajuda"
+            {cashSource === "manual" && <ReportField>Caixa inicial (R$)
+              <ReportInput name="initial" inputMode="decimal" maxLength={16} aria-describedby="caixa-ajuda"
                 value={manualCash} onChange={event => setManualCash(event.target.value)} />
               <small id="caixa-ajuda">Se vazio, usamos o preço à vista.</small>
-            </label>}
+            </ReportField>}
           </div>
-          <label>Entrada (R$)<input name="down" inputMode="decimal" maxLength={16} /><small>Opcional</small></label>
-          <label>Valor da parcela (R$)<input name="installment" inputMode="decimal" maxLength={16} required /></label>
-          <label>Número de parcelas<input name="count" type="number" min={1} max={120} step={1} required /></label>
-          <label>Vencimento da primeira parcela
-            <input name="due" type="date" min={today} aria-describedby="vencimento-ajuda" />
+          <ReportField>Entrada (R$)<ReportInput name="down" inputMode="decimal" maxLength={16} /><small>Opcional</small></ReportField>
+          <ReportField>Valor da parcela (R$)<ReportInput name="installment" inputMode="decimal" maxLength={16} required /></ReportField>
+          <ReportField>Número de parcelas<ReportInput name="count" type="number" min={1} max={120} step={1} required /></ReportField>
+          <ReportField>Vencimento da primeira parcela
+            <ReportInput name="due" type="date" min={today} aria-describedby="vencimento-ajuda" />
             <small id="vencimento-ajuda">Se vazio, usamos {formatNumericDate(defaultDueOn)}.</small>
-          </label>
+          </ReportField>
           {!!sources?.funds.length && <div className={`${styles.source} ${styles.rate}`}>
             <label htmlFor="fundo-simulador">Fundo de investimento</label>
-            <select id="fundo-simulador" value={fund?.id ?? ""} onChange={event => {
+            <NativeSelect className="report-input" id="fundo-simulador" value={fund?.id ?? ""} onChange={event => {
               setFundId(event.target.value);
               setRateEdit(undefined);
             }}
               aria-describedby="fundo-ajuda">
               <option value="">Sem fundo selecionado</option>
               {sources.funds.map(({ id, name, bank }) => <option key={id} value={id}>{name} · {bank}</option>)}
-            </select>
+            </NativeSelect>
             <small id="fundo-ajuda" aria-live="polite">
               {!fund ? "Selecione um fundo para usar o histórico disponível." : historicalRateBps === null ?
                 "Rentabilidade histórica indisponível para este fundo." :
                 `Rentabilidade em 12 meses de ${rateFormat.format(historicalRateBps / 10_000)} · Posição de ${formatDate(fund.asOf)}`}
             </small>
           </div>}
-          <label className={styles.rate}>Rendimento anual da simulação (%)
-            <input name="rate" inputMode="decimal" maxLength={7} required aria-describedby="rendimento-ajuda"
+          <ReportField className={styles.rate}>Rendimento anual da simulação (%)
+            <ReportInput name="rate" inputMode="decimal" maxLength={7} required aria-describedby="rendimento-ajuda"
               value={rateValue} onChange={event => setRateEdit(event.target.value)} />
             <small id="rendimento-ajuda">
               {!sources?.funds.length && "Nenhum fundo sincronizado disponível. "}
@@ -203,9 +205,9 @@ export function PurchaseSimulator({ today, sources, demo }: { today: string; sou
                 "Estimativa preenchida com o histórico do fundo. Ajuste se precisar descontar impostos e taxas." :
                 "Informe sua estimativa anual já descontando impostos e taxas."}
             </small>
-          </label>
+          </ReportField>
         </fieldset>
-        <Button type="submit" variant="contained" disabled={pending} sx={{ minHeight: 44 }}>
+        <Button type="submit" variant="contained" disabled={pending}>
           {pending ? "Calculando…" : "Calcular"}
         </Button>
         {error && <p role="alert" className={styles.error}>{typeof error === "string" ? error :

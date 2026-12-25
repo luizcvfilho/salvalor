@@ -1,5 +1,22 @@
 import { expect, type Page, test } from "@playwright/test";
 
+const hydrationErrors = new WeakMap<Page, string[]>();
+
+test.beforeEach(async ({ page }) => {
+  const errors: string[] = [];
+  hydrationErrors.set(page, errors);
+  page.on("console", message => {
+    if (message.type() === "error" && /hydrat/i.test(message.text())) errors.push(message.text());
+  });
+  page.on("pageerror", error => {
+    if (/hydrat/i.test(error.message)) errors.push(error.message);
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  expect(hydrationErrors.get(page)).toEqual([]);
+});
+
 async function chooseFilters(page: Page, label: string, ...options: string[]) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   const menu = page.getByRole("listbox");
@@ -9,9 +26,47 @@ async function chooseFilters(page: Page, label: string, ...options: string[]) {
   await page.keyboard.press("Escape");
 }
 
+async function choosePeriod(page: Page, label: string, value: string) {
+  await page.getByRole("combobox", { name: label, exact: true }).click();
+  await page.getByRole("listbox").locator(`[data-value="${value}"]`).click();
+}
+
+test("uses the same period menu across reports", async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ["/", "/lancamentos", "/gastos", "/a-receber"]) {
+      await page.goto(path);
+      const period = page.getByRole("combobox", { name: "Período", exact: true });
+      await expect(period).toHaveClass(/MuiSelect-select/);
+      await choosePeriod(page, "Período", "2026-10");
+      await expect(period).toHaveText(/outubro de 2026/i);
+      await expect(page).toHaveURL(/mes=2026-10/);
+    }
+  }
+});
+
+test("keeps arbitrary budget months available through the shared period menu", async ({ page }) => {
+  await page.goto("/orcamentos");
+  await choosePeriod(page, "Mês", "outro");
+  await page.getByLabel("Outro mês", { exact: true }).fill("2029-02");
+  await expect(page.getByRole("combobox", { name: "Mês", exact: true })).toHaveText(/fevereiro de 2029/i);
+});
+
+async function chooseFiltersQuickly(page: Page, listLabel: string, ...values: string[]) {
+  await page.getByRole("listbox", { name: listLabel, exact: true }).evaluate((element, selectedValues) => {
+    for (const value of selectedValues) {
+      const option = [...element.querySelectorAll<HTMLElement>('[role="option"]')]
+        .find(item => item.dataset.value === value);
+      if (!option) throw new Error(`Option not found: ${value}`);
+      option.click();
+    }
+  }, values);
+  await page.keyboard.press("Escape");
+}
+
 test("keeps the spending total on one line in both themes", async ({ page }) => {
   await page.goto("/gastos");
-  await page.getByLabel("Período", { exact: true }).selectOption("2026-10");
+  await choosePeriod(page, "Período", "2026-10");
   await expect(page).toHaveURL(/mes=2026-10/);
   const total = page.getByRole("region", { name: "Gastos no período" }).locator("dd").first();
   await expect(total).toBeVisible();
@@ -56,13 +111,14 @@ test("opens the dedicated receivables page and returns to the selected status", 
 test("opens the month and category from the dashboard and keeps the month on return", async ({ page }) => {
   await page.goto("/");
   const categories = page.getByRole("region", { name: "Gastos por categoria" });
-  await page.getByLabel("Período", { exact: true }).selectOption("2026-10");
+  await page.getByRole("combobox", { name: "Período" }).click();
+  await page.getByRole("option", { name: /outubro de 2026/i }).click();
   const food = categories.getByRole("link", { name: /^Alimentação/ });
   await expect(food).toHaveAttribute("href", /mes=2026-10/);
   await food.click();
 
   await expect(page.getByRole("heading", { name: "Gastos por categoria", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Período", { exact: true })).toHaveValue("2026-10");
+  await expect(page.getByRole("combobox", { name: "Período" })).toHaveText(/outubro de 2026/i);
   await expect(page.getByRole("combobox", { name: "Categoria", exact: true })).toHaveText("Alimentação");
   const purchases = page.getByRole("table", { name: "Compras por categoria" });
   await expect(purchases.getByRole("columnheader", { name: "Forma de pagamento" })).toBeVisible();
@@ -72,17 +128,18 @@ test("opens the month and category from the dashboard and keeps the month on ret
   await expect(page.getByRole("combobox", { name: "Categoria", exact: true })).toHaveText("Categorias (2)");
   await expect(purchases.getByRole("link", { name: "Farmácia" })).toBeVisible();
   await chooseFilters(page, "Categoria", "Saúde");
-  await page.getByLabel("Ordenar por").selectOption("highest");
+  await page.getByRole("combobox", { name: "Ordenar por", exact: true }).click();
+  await page.getByRole("option", { name: "Maior valor", exact: true }).click();
   await expect(purchases.getByRole("link").first()).toHaveText("Supermercado");
   await page.getByLabel("Buscar lançamentos").fill("restaurante");
   await expect(purchases.getByRole("link")).toHaveCount(2);
-  await page.getByLabel("Período", { exact: true }).selectOption("personalizado");
+  await choosePeriod(page, "Período", "personalizado");
   await page.getByLabel("Data inicial").fill("2026-10-20");
   await page.getByLabel("Data final").fill("2026-10-25");
   await expect(purchases.getByRole("link")).toHaveCount(1);
   await expect(purchases.getByText("24/10/2026")).toBeVisible();
   await page.getByRole("link", { name: "Voltar ao painel" }).click();
-  await expect(page.getByLabel("Período", { exact: true })).toHaveValue("2026-10");
+  await expect(page.getByRole("combobox", { name: "Período" })).toHaveText(/outubro de 2026/i);
 });
 
 test("uses the selected pace day for daily purchases and the net category breakdown", async ({ page }) => {
@@ -120,12 +177,11 @@ test("includes only the installments dated in the selected calendar month", asyn
   await expect(notebook.getByText("Parcela 2/6")).toBeVisible();
   await expect(notebook.getByText("13/11/2026")).toBeVisible();
   await expect(notebook.getByText(/R\$\s*420,00/)).toBeVisible();
-  const period = page.getByLabel("Período", { exact: true });
-  await period.selectOption("2026-10");
+  await choosePeriod(page, "Período", "2026-10");
   await expect(notebook.getByText("Parcela 1/6")).toBeVisible();
   await expect(purchases.getByText("Parcela 6/6")).toBeVisible();
   await expect(purchases.getByText("Parcela 2/6")).toHaveCount(0);
-  await period.selectOption("2026-11");
+  await choosePeriod(page, "Período", "2026-11");
   await chooseFilters(page, "Tipo de compra", "Sem parcelas identificadas");
   await expect(filter).toHaveText("Tipos de compra (2)");
   await expect(purchases.getByRole("link", { name: "Restaurante" })).toBeVisible();
@@ -134,7 +190,8 @@ test("includes only the installments dated in the selected calendar month", asyn
 test("shows upcoming installment estimates without adding them to recorded spending", async ({ page }) => {
   await page.goto("/");
   const categories = page.getByRole("region", { name: "Gastos por categoria" });
-  await page.getByLabel("Período", { exact: true }).selectOption("2026-12");
+  await page.getByRole("combobox", { name: "Período" }).click();
+  await page.getByRole("option", { name: /dezembro de 2026/i }).click();
   const planned = categories.getByRole("link", { name: /^Parcelas previstas/ });
   await expect(planned).toContainText(/R\$\s*770,20/);
   await expect(categories.getByText("Nenhum gasto registrado neste mês.")).toBeVisible();
@@ -147,7 +204,7 @@ test("shows upcoming installment estimates without adding them to recorded spend
   await expect(projections.getByRole("link", { name: "Notebook" })).toHaveAttribute("href", /lancamento=notebook-1/);
   await chooseFilters(page, "Categoria", "Compras");
   await expect(projections.getByText("Cadeira ergonômica")).toHaveCount(0);
-  await page.getByLabel("Período", { exact: true }).selectOption("2027-01");
+  await choosePeriod(page, "Período", "2027-01");
   await expect(projections.getByText(/4\/6 · 13\/01\/2027/)).toBeVisible();
 });
 
@@ -171,12 +228,14 @@ test("shows an institution's accounts, date-filtered statement, and balance evol
   await expect(statement.getByRole("link", { name: "Reembolso do hotel" })).toBeVisible();
   await expect(statement.getByRole("link", { name: "Pagamento de fatura" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Evolução", exact: true }).click();
+  await page.getByRole("navigation", { name: "Detalhes de contas" }).getByRole("link", { name: "Evolução", exact: true }).click();
   const history = page.getByRole("region", { name: "Histórico de saldos" });
   await expect(history.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Fechamento em 31 de outubro de 2026/);
-  await expect(page.getByLabel("Mês final").locator('option[value="2026-11"]')).toHaveCount(0);
-  await page.getByLabel("Mês inicial").selectOption("2026-10");
-  await page.getByLabel("Mês final").selectOption("2026-10");
+  await page.getByRole("combobox", { name: "Mês final" }).click();
+  await expect(page.getByRole("listbox").locator('[data-value="2026-11"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await choosePeriod(page, "Mês inicial", "2026-10");
+  await choosePeriod(page, "Mês final", "2026-10");
   await expect(history.getByText(/R\$\s*7\.750,00/)).toBeVisible();
   await expect(history.getByText(/R\$\s*8\.100,00/)).toBeVisible();
   await expect(history.getByText(/\+R\$\s*350,00/)).toBeVisible();
@@ -215,7 +274,7 @@ test("reports the hotel net expense in the purchase month and the credit in the 
   const hotel = page.getByRole("row").filter({ has: page.locator('a[href*="lancamento=hotel"]') });
   await expect(hotel.getByText("30/10/2026")).toBeVisible();
   await expect(hotel.getByText(/^R\$\s*300,00$/)).toBeVisible();
-  await page.getByLabel("Período", { exact: true }).selectOption("2026-11");
+  await choosePeriod(page, "Período", "2026-11");
   await expect(hotel).toHaveCount(0);
 
   await page.goto("/lancamentos?mes=2026-10");
@@ -271,8 +330,83 @@ test("combines multiple statement filters and preserves compatible cards", async
   await expect(page).not.toHaveURL(/cartao=/);
 });
 
+test("keeps rapid bank and card selections consistent with the URL", async ({ page }) => {
+  await page.goto("/lancamentos?mes=2026-11&banco=Nubank&cartao=nubank-7032");
+  await page.getByRole("combobox", { name: "Banco", exact: true }).click();
+  await chooseFiltersQuickly(page, "Bancos", "Nubank", "Inter");
+  await expect.poll(() => new URL(page.url()).searchParams.getAll("banco")).toEqual(["Inter"]);
+  await expect(page.getByRole("combobox", { name: "Cartão", exact: true })).toBeDisabled();
+  expect(new URL(page.url()).searchParams.has("cartao")).toBe(false);
+  expect(new URL(page.url()).searchParams.get("mes")).toBe("2026-11");
+
+  await page.goto("/lancamentos?mes=2026-11&banco=Ita%C3%BA&banco=Nubank");
+  await page.getByRole("combobox", { name: "Cartão", exact: true }).click();
+  await chooseFiltersQuickly(page, "Cartões", "itau-4821", "nubank-7032");
+  await expect.poll(() => new URL(page.url()).searchParams.getAll("cartao")).toEqual(["itau-4821", "nubank-7032"]);
+  await expect(page.getByRole("combobox", { name: "Cartão", exact: true })).toHaveText("Cartões (2)");
+  await chooseFilters(page, "Banco", "Nubank");
+  await expect.poll(() => new URL(page.url()).searchParams.getAll("cartao")).toEqual(["itau-4821"]);
+  await page.getByRole("table", { name: "Lançamentos filtrados" }).getByRole("link", { name: "Notebook" }).click();
+  await page.getByRole("link", { name: "Voltar aos lançamentos" }).click();
+  await expect(page.getByRole("combobox", { name: "Cartão", exact: true })).toHaveText("Itaú · final 4821");
+
+  await page.goto("/lancamentos?mes=2026-11&banco=Ita%C3%BA&banco=Nubank&cartao=nubank-7032");
+  await page.getByRole("combobox", { name: "Banco", exact: true }).click();
+  await chooseFiltersQuickly(page, "Bancos", "Nubank", "Nubank");
+  await expect.poll(() => new URL(page.url()).searchParams.getAll("banco")).toEqual(["Itaú", "Nubank"]);
+  expect(new URL(page.url()).searchParams.has("cartao")).toBe(false);
+});
+
 test.describe("mobile detail flows", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "dark" });
+
+  test("previews ledger filters and discards them when closed", async ({ page }) => {
+    await page.goto("/lancamentos");
+    const entries = page.getByRole("table", { name: "Lançamentos filtrados" }).getByRole("link");
+    await expect(entries.first()).toBeVisible();
+    const original = await entries.count();
+    const filters = page.getByRole("button", { name: "Filtros", exact: true });
+    const count = page.getByRole("status").filter({ hasText: "com estes filtros" });
+    await filters.tap();
+    await expect(count).toHaveText(`${original} lançamentos com estes filtros`);
+    await chooseFilters(page, "Banco", "Nubank");
+    await expect(count).not.toHaveText(`${original} lançamentos com estes filtros`);
+    const preview = Number((await count.textContent())?.split(" ")[0]);
+    expect(preview).toBeGreaterThan(0);
+    await expect(entries).toHaveCount(original);
+    await expect(page).not.toHaveURL(/banco=/);
+
+    await page.getByRole("button", { name: "Fechar", exact: true }).tap();
+    await expect(filters).toBeFocused();
+    await filters.tap();
+    await expect(page.getByRole("combobox", { name: "Banco", exact: true })).toHaveText("Todos");
+    await chooseFilters(page, "Banco", "Nubank");
+    await page.getByRole("button", { name: "Aplicar filtros", exact: true }).tap();
+    await expect(page).toHaveURL(/banco=Nubank/);
+    await expect(entries).toHaveCount(preview);
+    await page.reload();
+    await page.getByRole("button", { name: "Filtros (1)", exact: true }).tap();
+    await expect(page.getByRole("combobox", { name: "Banco", exact: true })).toHaveText("Nubank");
+  });
+
+  test("keeps rapid bank changes in the draft until they are applied", async ({ page }) => {
+    await page.goto("/lancamentos?mes=2026-11&banco=Nubank&cartao=nubank-7032");
+    const filters = page.getByRole("button", { name: "Filtros (2)", exact: true });
+    await filters.tap();
+    await page.getByRole("combobox", { name: "Banco", exact: true }).tap();
+    await chooseFiltersQuickly(page, "Banco", "Nubank", "Inter");
+    await expect(page.getByRole("combobox", { name: "Banco", exact: true })).toHaveText("Inter");
+    await expect(page.getByRole("combobox", { name: "Cartão", exact: true })).toBeDisabled();
+    expect(new URL(page.url()).searchParams.getAll("banco")).toEqual(["Nubank"]);
+    await page.getByRole("button", { name: "Fechar", exact: true }).tap();
+    await filters.tap();
+    await expect(page.getByRole("combobox", { name: "Banco", exact: true })).toHaveText("Nubank");
+    await page.getByRole("combobox", { name: "Banco", exact: true }).tap();
+    await chooseFiltersQuickly(page, "Banco", "Nubank", "Inter");
+    await page.getByRole("button", { name: "Aplicar filtros", exact: true }).tap();
+    await expect.poll(() => new URL(page.url()).searchParams.getAll("banco")).toEqual(["Inter"]);
+    expect(new URL(page.url()).searchParams.has("cartao")).toBe(false);
+  });
 
   test("shows payment methods for expenses without overflowing the mobile layout", async ({ page }) => {
     await page.goto("/gastos?mes=2026-11");
@@ -311,7 +445,9 @@ test.describe("mobile detail flows", () => {
     await expect(page.getByLabel("Tags", { exact: true })).toHaveValue("hotel, empresa");
     await page.getByRole("link", { name: "Voltar para A receber" }).tap();
     await page.getByRole("link", { name: "Lançamentos", exact: true }).tap();
+    await page.getByRole("button", { name: "Filtros", exact: true }).tap();
     await chooseFilters(page, "Tipo", "Reembolso");
+    await page.getByRole("button", { name: "Aplicar filtros", exact: true }).tap();
     await page.getByLabel("Buscar lançamentos").fill("empresa");
     const ledger = page.getByRole("table", { name: "Lançamentos filtrados" });
     await expect(ledger.getByRole("link")).toHaveCount(1);

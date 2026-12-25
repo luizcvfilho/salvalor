@@ -1,5 +1,7 @@
 "use client";
 
+import Button from "@mui/material/Button";
+
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import { useSessionViewKey } from "../../components/layout/session-view-provider";
 import { useSnackbar } from "../../components/layout/snackbar-provider";
@@ -39,19 +41,19 @@ export function ManualDialog({ title, action, onClose, onSaved, children, succes
     });
   }
 
-  return <CatalogDialog title={title} onClose={() => { if (!pending) onClose(); }} mobileFullscreen>
-    <form onSubmit={submit} aria-busy={pending}>
+  return <CatalogDialog title={title} onClose={onClose} pending={pending} guardChanges mobileFullscreen>
+    {requestClose => <form onSubmit={submit} aria-busy={pending}>
       <fieldset className={styles.fieldset} disabled={pending}>
         {children}
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className="report-filters">
-          <button className={`report-button ${destructive ? styles.danger : styles.primary}`} type="submit">
+          <Button variant="outlined" className={`report-button ${destructive ? "catalog-delete" : "report-button-primary"}`} type="submit">
             {pending ? (destructive ? "Removendo…" : "Salvando…") : submitLabel}
-          </button>
-          <button className="report-button" type="button" onClick={onClose}>Cancelar</button>
+          </Button>
+          <Button variant="outlined" className="report-button" type="button" onClick={requestClose}>Cancelar</Button>
         </div>
       </fieldset>
-    </form>
+    </form>}
   </CatalogDialog>;
 }
 

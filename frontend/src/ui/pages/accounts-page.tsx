@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { SectionNavigation } from "../../components/details/section-navigation";
 import { BreakdownList } from "../../components/cards/breakdown-list";
 import { SectionCard } from "../../components/cards/section-card";
 import { LineChart } from "../../components/charts/line-chart";
 import { InvestmentDetail } from "../../components/details/investment-detail";
-import { PeriodFields, ReportMultiSelect, ReportSelect, usePeriod } from "../../components/details/report-filters";
-import { ReportLayout, ReportNavigation } from "../../components/details/report-layout";
+import { PeriodFields, ReportMultiSelect, ReportPeriodSelect, usePeriod } from "../../components/details/report-filters";
+import { ReportLayout } from "../../components/details/report-layout";
 import { ReportMetrics } from "../../components/details/report-metrics";
 import { useReportQuery } from "../../components/details/report-query";
 import { orderedTransactions, TransactionTable } from "../../components/details/transaction-table";
@@ -54,13 +55,7 @@ export function AccountsPage() {
           banco: values,
           conta: account && (!values.length || values.includes(account.bank)) ? account.id : undefined,
         })} />{!evolution && <AddManualAccount kind="bank" />}</div>}>
-      <ReportNavigation label="Detalhes de contas" options={[
-        { label: "Contas", href: href({ aba: undefined }), active: !evolution },
-        { label: "Evolução", href: href({ aba: "evolucao" }), active: evolution },
-        { label: "Investimentos", href: "/investimentos", active: false },
-        { label: "Cartões", href: reportHref("/cartoes", { painelMes: dashboardMonth ?? undefined }), active: false },
-        { label: "Conexões", href: "/conexoes", active: false },
-      ]} />
+      <SectionNavigation section="contas" label="Detalhes de contas" />
       {evolution ? <BalanceEvolution banks={banks} /> : (
         <>
           <div className="report-columns">
@@ -226,8 +221,8 @@ function BalanceEvolution({ banks }: { banks: ReadonlySet<string> }) {
   return (
     <SectionCard id="historico" title="Histórico de saldos" description={description}>
       <div className="report-filters">
-        <ReportSelect label="Mês inicial" value={from} options={monthChoices(months.filter(month => month <= to))} onChange={value => update({ inicio: value })} />
-        <ReportSelect label="Mês final" value={to} options={monthChoices(months.filter(month => month >= from))} onChange={value => update({ fim: value })} />
+        <ReportPeriodSelect labeled label="Mês inicial" value={from} options={monthChoices(months.filter(month => month <= to))} onChange={value => update({ inicio: value })} />
+        <ReportPeriodSelect labeled label="Mês final" value={to} options={monthChoices(months.filter(month => month >= from))} onChange={value => update({ fim: value })} />
       </div>
       <ReportMetrics items={[
         { label: "Saldo inicial", value: formatMoney(opening.cents) },

@@ -4,20 +4,27 @@ import { GoalsSummary } from "../../components/details/goals-summary";
 import { NetWorthSummary } from "../../components/details/net-worth-summary";
 
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import LinearProgress from "@mui/material/LinearProgress";
+import Popover from "@mui/material/Popover";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { MetricCard } from "../../components/cards/metric-card";
 import { SectionCard } from "../../components/cards/section-card";
 import { LineChart } from "../../components/charts/line-chart";
 import { RecentTransactions } from "../../components/dashboard/recent-transactions";
 import { SpendingCategories } from "../../components/dashboard/spending-categories";
-import { ReportMultiSelect, ReportSelect } from "../../components/details/report-filters";
+import { ReportMultiSelect, ReportPeriodSelect, ReportSelect } from "../../components/details/report-filters";
 import { FinancialFooter, PageHeading } from "../../components/details/report-layout";
 import { useReportQuery } from "../../components/details/report-query";
-import { TagFilter, useTagFilter } from "../../components/details/tag-filter";
+import { useTagFilter } from "../../components/details/tag-filter";
 import { useCategoryOptions } from "../../components/details/transaction-filters";
 import { accountBalances, cardLabel } from "../../data/financial-data";
 import { useFinancialReports } from "../../data/financial-reports";
@@ -28,6 +35,22 @@ import "./dashboard-page.css";
 
 const twoColumns = "repeat(2, minmax(0, 1fr))";
 
+type DashboardFilters = { tags: Set<string>; categories: Set<string>; gross: boolean; hideTracked: boolean };
+
+function toggleSelection(values: Set<string>, value: string) {
+  if (!value) return new Set<string>();
+  const next = new Set(values);
+  if (next.has(value)) next.delete(value);
+  else next.add(value);
+  return next;
+}
+
+function sameFilters(first: DashboardFilters, second: DashboardFilters) {
+  const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(value => b.has(value));
+  return sameSet(first.tags, second.tags) && sameSet(first.categories, second.categories)
+    && first.gross === second.gross && first.hideTracked === second.hideTracked;
+}
+
 export function DashboardPage() {
   const { params, update } = useReportQuery();
   const tagFilter = useTagFilter(params);
@@ -35,8 +58,17 @@ export function DashboardPage() {
   const selectedCategories = optionValues(params, "categoria", categoryOptions);
   const gross = params.get("valor") === "bruto";
   const hideTracked = params.get("acompanhamento") === "ocultar";
+  const mobile = useMediaQuery("(max-width: 760px)");
+  const filterTitleId = useId();
+  const discardTitleId = useId();
+  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
+  const [draft, setDraft] = useState<DashboardFilters | null>(null);
+  const [initialFilters, setInitialFilters] = useState<DashboardFilters | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
   const {
-    accounts, asOf, cards: cardList, positions, planningMonths, planningMonthOptions, plannedInstallments, currentMonth, reportedTransactions, receivableGroups, spending, paceChartPoints, comparisonMonths, estimatedSpendingCoverage,
+    accounts, asOf, cards: cardList, investments, positions, planningMonths, planningMonthOptions, plannedInstallments, currentMonth, reportedTransactions, receivableGroups, spending, paceChartPoints, comparisonMonths, estimatedSpendingCoverage,
     balanceHistory, balanceChartPoint, failedConnections, failedInvestments, live, manualLedgerAvailable, connectionCount,
   } = useFinancialReports();
   const currentDay = Number(asOf.slice(8));
@@ -52,6 +84,45 @@ export function DashboardPage() {
   const monthTransactions = reportedTransactions.filter(transaction => transaction.date.startsWith(month)
     && matchesTransactionTags(transaction, tagFilter.selected)
     && (!selectedCategories.size || selectedCategories.has(transactionCategoryKey(transaction))));
+  const previewCount = draft ? reportedTransactions.filter(transaction => transaction.date.startsWith(month)
+    && matchesTransactionTags(transaction, draft.tags)
+    && (!draft.categories.size || draft.categories.has(transactionCategoryKey(transaction)))).length : 0;
+  const closeFilters = () => { setConfirmDiscard(false); setFilterAnchor(null); setDraft(null); setInitialFilters(null); };
+  const requestCloseFilters = () => {
+    if (draft && initialFilters && !sameFilters(draft, initialFilters)) {
+      previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setConfirmDiscard(true);
+    }
+    else closeFilters();
+  };
+  const filterContent = draft && <>
+    <div className="dashboard-filter-options">
+      {tagFilter.tags.length > 0 && <ReportMultiSelect label="Filtrar por etiquetas" placeholder="Todas as etiquetas" selectionLabel="Etiquetas"
+        clearLabel="Limpar etiquetas" labeled selected={draft.tags} options={tagFilter.tags.map(tag => ({ value: tag.id, label: tag.name }))}
+        onChange={values => setDraft(current => current && { ...current, tags: new Set(values) })}
+        onToggle={value => setDraft(current => current && { ...current, tags: toggleSelection(current.tags, value) })} />}
+      <ReportMultiSelect label="Categoria" placeholder="Todas as categorias" selectionLabel="Categorias" labeled
+        selected={draft.categories} options={categoryOptions} onChange={values => setDraft(current => current && { ...current, categories: new Set(values) })}
+        onToggle={value => setDraft(current => current && { ...current, categories: toggleSelection(current.categories, value) })} />
+      <ReportSelect label="Valor dos gastos" value={draft.gross ? "bruto" : "liquido"} options={[
+        { value: "liquido", label: "Líquido" }, { value: "bruto", label: "Bruto" },
+      ]} onChange={value => setDraft(current => current && { ...current, gross: value === "bruto" })} />
+      <ReportSelect label="Despesas com reembolso" value={draft.hideTracked ? "ocultar" : "mostrar"} options={[
+        { value: "mostrar", label: "Mostrar todas" }, { value: "ocultar", label: "Ocultar despesas com reembolso" },
+      ]} onChange={value => setDraft(current => current && { ...current, hideTracked: value === "ocultar" })} />
+      <p className="report-muted dashboard-filter-note">Categoria e etiquetas filtram os lançamentos e gastos. Valor e reembolsos aplicam-se aos gastos; os saldos mostram as posições consolidadas.</p>
+      <p className="dashboard-filter-count" role="status">{previewCount.toLocaleString("pt-BR")} {previewCount === 1 ? "lançamento" : "lançamentos"} no período com categoria e etiquetas selecionadas</p>
+    </div>
+    <DialogActions className="dashboard-filter-actions">
+      <Button color="secondary" onClick={() => setDraft({ tags: new Set(), categories: new Set(), gross: false, hideTracked: false })}>Limpar</Button>
+      <Button color="secondary" onClick={requestCloseFilters}>Fechar</Button>
+      <Button color="secondary" variant="contained" onClick={() => {
+        update({ etiquetas: [...draft.tags].join(",") || undefined, categoria: [...draft.categories], valor: draft.gross ? "bruto" : undefined,
+          acompanhamento: draft.hideTracked ? "ocultar" : undefined });
+        closeFilters();
+      }}>Aplicar filtros</Button>
+    </DialogActions>
+  </>;
   const consolidatedBalance = positions.length && positions.every(position => position.balanceCents !== null)
     ? summarizeBalances(accountBalances(positions)).totalCents : null;
   const currentPoint = consolidatedBalance !== null && !evolution.partial && month >= currentMonth
@@ -104,24 +175,39 @@ export function DashboardPage() {
     <main className="balsave-shell dashboard-layout">
       <PageHeading title="Visão geral" description="Acompanhe suas contas, seus gastos e a evolução do saldo."
         controls={<div className="report-filters report-heading-filters">
-          <ReportSelect label="Período" variant="period" value={month} options={planningMonthOptions}
+          <ReportPeriodSelect value={month} options={planningMonthOptions}
             onChange={value => {
               setSelectedBalanceMonth(undefined);
               setPaceIndex(value === currentMonth ? currentDay - 1 : daysInMonth(value) - 1);
               update({ mes: value === currentMonth ? undefined : value });
             }} />
-          <TagFilter tags={tagFilter.tags} selected={tagFilter.selected} update={update} />
-          <ReportMultiSelect label="Categoria" placeholder="Todas as categorias" selectionLabel="Categorias"
-            selected={selectedCategories} options={categoryOptions} onChange={values => update({ categoria: values })} />
-          <ReportSelect label="Valor dos gastos" value={gross ? "bruto" : "liquido"} options={[
-            { value: "liquido", label: "Líquido" }, { value: "bruto", label: "Bruto" },
-          ]} onChange={value => update({ valor: value === "bruto" ? value : undefined })} />
-          <ReportSelect label="Despesas com reembolso" value={hideTracked ? "ocultar" : "mostrar"} options={[
-            { value: "mostrar", label: "Mostrar todas" }, { value: "ocultar", label: "Ocultar despesas com reembolso" },
-          ]} onChange={value => update({ acompanhamento: value === "ocultar" ? value : undefined })} />
+          <Button ref={filterTrigger} type="button" variant="outlined" className="dashboard-filter-trigger" aria-haspopup="dialog" aria-expanded={!!draft}
+            sx={{ borderColor: "var(--control-line)", borderRadius: "var(--radius-button)", bgcolor: "var(--background)", color: "var(--ink)", px: 1.75, py: 0 }}
+            onClick={event => {
+              const filters = { tags: new Set(tagFilter.selected), categories: new Set(selectedCategories), gross, hideTracked };
+              setFilterAnchor(event.currentTarget); setInitialFilters(filters); setDraft(filters);
+            }}>
+            Filtros{(tagFilter.selected.size > 0 || selectedCategories.size > 0 || gross || hideTracked) && " · ativos"}
+          </Button>
+          {mobile ? <Dialog fullScreen open={!!draft} onClose={requestCloseFilters} aria-labelledby={filterTitleId}
+            slotProps={{ paper: { sx: { bgcolor: "var(--background)", color: "var(--text-primary)" } } }}>
+            <DialogTitle id={filterTitleId}>Filtros</DialogTitle><DialogContent>{filterContent}</DialogContent>
+          </Dialog> : <Popover open={!!draft} anchorEl={filterAnchor} onClose={requestCloseFilters}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}
+            slotProps={{ paper: { className: "dashboard-filter-popover", role: "dialog", "aria-labelledby": filterTitleId,
+              sx: { bgcolor: "var(--background)", color: "var(--text-primary)" } } }}>
+            <h2 id={filterTitleId} className="dashboard-filter-title">Filtros</h2>{filterContent}
+          </Popover>}
+          <Dialog open={confirmDiscard} disableRestoreFocus onClose={() => setConfirmDiscard(false)} aria-labelledby={discardTitleId}
+            slotProps={{ transition: { onExited: () => (draft ? previousFocus.current : filterTrigger.current)?.focus() } }}>
+            <DialogTitle id={discardTitleId}>Descartar alterações?</DialogTitle>
+            <DialogContent>As alterações nos filtros ainda não foram aplicadas.</DialogContent>
+            <DialogActions sx={{ flexWrap: "wrap", gap: 1 }}>
+              <Button color="secondary" onClick={() => setConfirmDiscard(false)}>Continuar editando</Button>
+              <Button color="secondary" variant="contained" onClick={closeFilters}>Descartar alterações</Button>
+            </DialogActions>
+          </Dialog>
         </div>} />
-
-      <p className="report-muted">Categoria e etiquetas filtram os lançamentos e gastos. Valor e reembolsos aplicam-se aos gastos; os saldos mostram as posições consolidadas.</p>
 
       {failedConnections > 0 && (
         <p className="report-muted" role="status">Algumas conexões estão indisponíveis. Os totais podem estar incompletos.</p>
@@ -181,6 +267,15 @@ export function DashboardPage() {
           gross={gross}
           plannedHref={`${details("/gastos", { mes: month, compra: "parcelada" })}#parcelas-previstas`}
         />
+      </div>
+
+      <div className="dashboard-secondary">
+        <SectionCard id="investimentos" title="Investimentos" href={details("/investimentos")} linkLabel="Ver investimentos" description="Posições acompanhadas">
+          {investments.length ? <ul className="dashboard-investments">
+            {investments.slice(0, 4).map(investment => <li key={investment.id}><span>{investment.name}</span><strong>{formatAvailableMoney(investment.balanceCents)}</strong></li>)}
+          </ul> : <p className="report-muted">Nenhum investimento disponível.</p>}
+        </SectionCard>
+        <GoalsSummary />
       </div>
 
       <Box sx={{ display: "grid", gap: "inherit", gridTemplateColumns: { sm: twoColumns } }}>
@@ -261,7 +356,6 @@ export function DashboardPage() {
           compareToReference={comparisonCount > 0}
         /></>}
       </SectionCard>
-      <GoalsSummary />
       <FinancialFooter live={live} manualLedgerAvailable={manualLedgerAvailable} connectionCount={connectionCount} />
     </main>
   );

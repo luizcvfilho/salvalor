@@ -225,3 +225,32 @@
 @media (max-width: 360px) {
   .value svg { display: none; }
 }
+
+/* The ledger list keeps native table semantics and its classification controls. */
+.table[data-list] { border-inline-start: 0; }
+.table[data-list], .table[data-list] thead, .table[data-list] tbody { display: block; }
+.table[data-list] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.table[data-list] tbody tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 14px 20px;
+  border-block-start: 1px solid var(--line);
+}
+.table[data-list] td, .table[data-list] td:first-child, .table[data-list] td:last-child { padding: 0; border: 0; }
+.table[data-list] .description { grid-area: 1 / 1; }
+.table[data-list] .amount { grid-area: 1 / 2; align-self: center; text-align: end; }
+.table[data-list] .classifications { grid-area: 2 / 1; margin-inline-start: 46px; }
+.table[data-list] .tags { grid-area: 3 / 1; margin-inline-start: 46px; }
+.table[data-list] .origin, .table[data-list] .payment { grid-column: 1 / -1; margin-inline-start: 46px; }
+.table[data-list] .origin { display: none; }
+.table[data-list] .cellLabel { display: none; }
+.table[data-list] .categoryAction { min-height: 36px; }
+.table[data-list] .tags[data-empty] { display: none; }
+.table[data-list] .compactOrigin { display: inline; }
+@media (max-width: 760px) {
+  .table[data-list] tbody tr { padding: 12px 14px; grid-template-columns: minmax(0, 1fr) auto; }
+  .table[data-list] tbody .description { grid-area: 1 / 1; padding: 0; }
+  .table[data-list] tbody .amount { grid-area: 1 / 2; max-width: none; }
+  .table[data-list] .classifications, .table[data-list] .tags, .table[data-list] .origin, .table[data-list] .payment { margin-inline-start: 39px; }
+}

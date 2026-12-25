@@ -1,22 +1,30 @@
 "use client";
 
+import { ReportField, ReportInput } from "../../components/details/report-input";
+
+import Button from "@mui/material/Button";
+
+import { SectionNavigation } from "../../components/details/section-navigation";
+import { NativeSelectField } from "../../components/details/native-select-field";
+import { ReportPeriodSelect } from "../../components/details/report-filters";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { SectionCard } from "../../components/cards/section-card";
-import { ReportLayout, ReportNavigation } from "../../components/details/report-layout";
+import { ReportLayout } from "../../components/details/report-layout";
 import { useSessionViewKey } from "../../components/layout/session-view-provider";
 import { type Budget, loadBudgets, removeBudget, saveBudget } from "../../components/preview/budget-actions";
 import { useFinancialReports } from "../../data/financial-reports";
 import type { LocalCategory } from "../../data/financial-data";
-import { formatMoney } from "../../lib/format";
+import { formatMoney, formatMonth } from "../../lib/format";
 import { budgetRows } from "../../lib/budgets";
 import { CatalogDialog } from "./catalog-dialog";
 import "./catalog.css";
 import styles from "./budgets-page.module.css";
 
 export function BudgetsPage() {
-  const { currentMonth, asOf, categories = [], spending, live } = useFinancialReports();
+  const { currentMonth, asOf, categories = [], spending, live, planningMonthOptions } = useFinancialReports();
   const [month, setMonth] = useState(currentMonth);
+  const [customMonth, setCustomMonth] = useState(false);
   const [budgets, setBudgets] = useState<Budget[]>();
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -37,18 +45,21 @@ export function BudgetsPage() {
   const { rows, unbudgeted } = budgetRows(budgets ?? [], categories, period);
   const unbudgetedTotal = unbudgeted.reduce((sum, [, cents]) => sum + cents, 0);
   return <ReportLayout title="Orçamentos" description="Planeje seus gastos por categoria e acompanhe o mês." dashboardMonth={null}>
-    <ReportNavigation label="Detalhes de gastos" options={[
-      { label: "Por categoria", href: "/gastos", active: false },
-      { label: "Ritmo de gastos", href: "/gastos?aba=ritmo", active: false },
-      { label: "Orçamentos", href: "/orcamentos", active: true },
-    ]} />
+    <SectionNavigation section="gastos" label="Detalhes de gastos" />
     <SectionCard id="orcamentos" title="Planejamento mensal" description="Os gastos são líquidos: reembolsos vinculados reduzem o valor da compra.">
       <div className={styles.toolbar}>
-        <label className="report-field"><span>Mês</span><input type="month" min="1900-01" max="9999-12" value={month} onChange={event => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value)) setMonth(event.target.value); }} /></label>
-        <button className="report-button" type="button" disabled={!live || !budgets || categories.every(category => category.archived || budgets.some(budget => budget.categoryId === category.id))} onClick={() => setEditor("new")}>Novo orçamento</button>
+        <ReportPeriodSelect labeled label="Mês" value={month} options={[
+          ...(planningMonthOptions.some(option => option.value === month) ? [] : [{ value: month, label: formatMonth(month) }]),
+          ...planningMonthOptions, { value: "outro", label: "Outro mês" },
+        ]} onChange={value => {
+          if (value === "outro") setCustomMonth(true);
+          else { setMonth(value); setCustomMonth(false); }
+        }} />
+        {customMonth && <ReportField className="report-field"><span>Outro mês</span><ReportInput type="month" min="1900-01" max="9999-12" value={month} onChange={event => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value)) setMonth(event.target.value); }} /></ReportField>}
+        <Button variant="outlined" className="report-button report-button-primary" type="button" disabled={!live || !budgets || categories.every(category => category.archived || budgets.some(budget => budget.categoryId === category.id))} onClick={() => setEditor("new")}>Novo orçamento</Button>
       </div>
       {!live && <p className="report-muted">Entre na sua conta para criar orçamentos.</p>}
-      {error && <p role="alert" className="report-muted">Não foi possível carregar os orçamentos. <button className="report-button" type="button" onClick={() => setRevision(value => value + 1)}>Tentar novamente</button></p>}
+      {error && <p role="alert" className="report-muted">Não foi possível carregar os orçamentos. <Button variant="outlined" className="report-button" type="button" onClick={() => setRevision(value => value + 1)}>Tentar novamente</Button></p>}
       {!error && !budgets && <p role="status" className="report-muted">Carregando orçamentos…</p>}
       {budgets && budgets.length === 0 && <p className="report-muted">Nenhum orçamento criado para este mês.</p>}
       {!!budgets?.length && <ul className={styles.list}>{rows.map(({ budget, category, spentCents: spent, remainingCents: remaining }) => {
@@ -56,7 +67,7 @@ export function BudgetsPage() {
           <div><strong>{category?.name ?? "Categoria indisponível"}</strong>{category?.archived && <span className={styles.detail}> · Arquivada</span>}
             <span className={styles.detail}>{category ? `Gasto ${formatMoney(spent)} de ${formatMoney(budget.limitCents)}` : `Limite ${formatMoney(budget.limitCents)} · gasto indisponível`}</span>
             {category && <span className={remaining < 0 ? styles.over : styles.detail}>{remaining < 0 ? `Limite excedido em ${formatMoney(-remaining)}` : `Restam ${formatMoney(remaining)}`}</span>}</div>
-          <button className="report-button" type="button" onClick={() => setEditor(budget)} aria-label={`Editar orçamento de ${category?.name ?? "categoria indisponível"}`}>Editar</button>
+          <Button variant="outlined" className="report-button" type="button" onClick={() => setEditor(budget)} aria-label={`Editar orçamento de ${category?.name ?? "categoria indisponível"}`}>Editar</Button>
         </li>;
       })}</ul>}
       {month >= currentMonth && <p className="report-muted">Gastos registrados até {asOf.split("-").reverse().join("/")}.</p>}
@@ -88,19 +99,19 @@ function BudgetEditor({ month, budget, categories, existing, onClose, onSaved }:
       if (result.ok) onSaved(); else setError(result.message);
     });
   }
-  return <CatalogDialog title={confirmRemoval ? "Remover orçamento" : budget ? "Editar orçamento" : "Novo orçamento"} onClose={() => { if (!pending) onClose(); }}>
-    {confirmRemoval && budget ? <div>
+  return <CatalogDialog title={confirmRemoval ? "Remover orçamento" : budget ? "Editar orçamento" : "Novo orçamento"} onClose={onClose} guardChanges pending={pending}>
+    {requestClose => confirmRemoval && budget ? <div>
       <p>O limite deste mês será removido. Os lançamentos permanecem registrados e aparecerão em gastos sem orçamento.</p>
       {error && <p role="alert" className="report-muted">{error}</p>}
-      <div className="catalog-dialog-actions"><button type="button" className="report-button" disabled={pending} onClick={() => startTransition(async () => {
+      <div className="catalog-dialog-actions"><Button variant="outlined" type="button" className="report-button catalog-delete" disabled={pending} onClick={() => startTransition(async () => {
         const result = await removeBudget(viewKey, { categoryId: budget.categoryId, month });
         if (result.ok) onSaved(); else setError(result.message);
-      })}>{pending ? "Removendo…" : "Confirmar remoção"}</button><button type="button" className="report-button" disabled={pending} onClick={() => { setConfirmRemoval(false); setError(""); }}>Voltar</button></div>
+      })}>{pending ? "Removendo…" : "Confirmar remoção"}</Button><Button variant="outlined" type="button" className="report-button" disabled={pending} onClick={() => { setConfirmRemoval(false); setError(""); }}>Voltar</Button></div>
     </div> : <form className="catalog-dialog-form" onSubmit={submit}>
-      <label className="report-field"><span>Categoria</span><select value={categoryId} disabled={pending || !!budget} onChange={event => setCategoryId(event.target.value)}>{available.map(category => <option key={category.id} value={category.id}>{category.name}{category.archived ? " (arquivada)" : ""}</option>)}</select></label>
-      <label className="report-field"><span>Limite mensal em reais</span><input type="text" inputMode="decimal" placeholder="0,00" value={amount} required disabled={pending} onChange={event => setAmount(event.target.value)} /></label>
+      <NativeSelectField label="Categoria" value={categoryId} disabled={pending || !!budget} onChange={event => setCategoryId(event.target.value)}>{available.map(category => <option key={category.id} value={category.id}>{category.name}{category.archived ? " (arquivada)" : ""}</option>)}</NativeSelectField>
+      <ReportField className="report-field"><span>Limite mensal em reais</span><ReportInput type="text" inputMode="decimal" placeholder="0,00" value={amount} required disabled={pending} onChange={event => setAmount(event.target.value)} /></ReportField>
       {error && <p role="alert" className="report-muted">{error}</p>}
-      <div className="catalog-dialog-actions"><button type="submit" className="report-button" disabled={pending || !categoryId}>{pending ? "Salvando…" : "Salvar"}</button><button type="button" className="report-button" disabled={pending} onClick={onClose}>Cancelar</button>{budget && <button type="button" className="report-button catalog-delete" disabled={pending} onClick={() => { setError(""); setConfirmRemoval(true); }}>Remover orçamento</button>}</div>
+      <div className="catalog-dialog-actions"><Button variant="outlined" type="submit" className="report-button" disabled={pending || !categoryId}>{pending ? "Salvando…" : "Salvar"}</Button><Button variant="outlined" type="button" className="report-button" disabled={pending} onClick={requestClose}>Cancelar</Button>{budget && <Button variant="outlined" type="button" className="report-button catalog-delete" disabled={pending} onClick={() => { setError(""); setConfirmRemoval(true); }}>Remover orçamento</Button>}</div>
     </form>}
   </CatalogDialog>;
 }

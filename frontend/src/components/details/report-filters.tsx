@@ -1,58 +1,80 @@
 import MenuItem from "@mui/material/MenuItem";
+import InputBase from "@mui/material/InputBase";
+import NativeSelect from "@mui/material/NativeSelect";
 import Select from "@mui/material/Select";
-import { useId, useSyncExternalStore } from "react";
+import TextField from "@mui/material/TextField";
+import { isValidElement, useId } from "react";
 import { useFinancialReports } from "../../data/financial-reports";
 import { optionValue } from "../../lib/report-links";
+import { useControlReady } from "./use-control-ready";
 
 type Option = { value: string; label: string };
 
-const subscribe = () => () => {};
-const clientSnapshot = () => true;
-const serverSnapshot = () => false;
+const menuPaper = { className: "report-picker-menu" };
 
-export function ReportSelect({ label, value, options, onChange, disabled, variant }: {
+export function ReportSelect({ label, value, options, onChange, disabled, variant, native = false }: {
   label: string;
   value: string;
   options: readonly Option[];
   onChange: (value: string) => void;
   disabled?: boolean;
   variant?: "compact" | "period";
+  native?: boolean;
 }) {
   const id = useId();
-  const ready = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
-  return (
-    <div className={variant ? `balsave-picker balsave-picker-${variant}` : "report-field"}>
-      <label className={variant ? "sr-only" : undefined} htmlFor={id}>{label}</label>
+  const ready = useControlReady();
+  const field = (
+    <div className={`balsave-picker report-picker${variant ? ` balsave-picker-${variant}` : ""}`}>
       {variant === "period" && (
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+        <svg className="report-period-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" />
         </svg>
       )}
-      <select id={id} value={value} disabled={disabled || !ready} onChange={event => onChange(event.target.value)}>
+      {native ? <NativeSelect value={value} disabled={disabled || !ready}
+        inputProps={{ "aria-label": label }} onChange={event => onChange(event.target.value)}>
         {options.map(option => <option key={option.value} value={option.value}>
           {variant === "period" ? option.label.charAt(0).toLocaleUpperCase("pt-BR") + option.label.slice(1) : option.label}
         </option>)}
-      </select>
+      </NativeSelect> : <Select<string> variant="standard" disableUnderline value={value} disabled={disabled || !ready}
+        labelId={variant ? undefined : id} inputProps={{ "aria-label": label }} onChange={event => onChange(event.target.value)}
+        MenuProps={{ slotProps: { paper: menuPaper, list: { "aria-label": label } } }}>
+        {options.map(option => <MenuItem key={option.value} value={option.value}>
+          {variant === "period" ? option.label.charAt(0).toLocaleUpperCase("pt-BR") + option.label.slice(1) : option.label}
+        </MenuItem>)}
+      </Select>}
     </div>
   );
+  return variant ? field : <div className="report-field"><span id={id}>{label}</span>{field}</div>;
+}
+
+export function ReportPeriodSelect({ label = "Período", value, options, onChange, labeled = false }: {
+  label?: string;
+  value: string;
+  options: readonly Option[];
+  onChange: (value: string) => void;
+  labeled?: boolean;
+}) {
+  const field = <ReportSelect label={label} value={value} options={options} onChange={onChange} variant="period" />;
+  return labeled ? <div className="report-field"><span>{label}</span>{field}</div> : field;
 }
 
 export function ReportMultiSelect({ label, placeholder, selectionLabel = label, options, selected, onChange,
-  clearLabel = placeholder, description, labeled = false }: {
+  onToggle, clearLabel = placeholder, description, labeled = false }: {
   label: string;
   placeholder: string;
   selectionLabel?: string;
   options: readonly Option[];
   selected: ReadonlySet<string>;
   onChange: (values: string[]) => void;
+  onToggle?: (value: string) => void;
   clearLabel?: string;
   description?: string;
   labeled?: boolean;
 }) {
   const id = useId();
-  const ready = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
+  const ready = useControlReady();
   const field = (
-    <div className="balsave-picker balsave-picker-compact report-multi-picker">
+    <div className="balsave-picker balsave-picker-compact report-picker">
       <Select<string[]>
         variant="standard"
         disableUnderline
@@ -67,13 +89,18 @@ export function ReportMultiSelect({ label, placeholder, selectionLabel = label, 
           if (value.length === 1) return options.find(option => option.value === value[0])?.label ?? placeholder;
           return `${selectionLabel} (${value.length})`;
         }}
-        onChange={event => {
+        onChange={(event, child) => {
           const value = event.target.value;
-          const next = typeof value === "string" ? [value] : value;
-          onChange(next.includes("") ? [] : next);
+          const selectedValue = isValidElement<{ value?: string }>(child) ? child.props.value : undefined;
+          if (onToggle && selectedValue !== undefined) {
+            onToggle(selectedValue);
+          } else {
+            const next = typeof value === "string" ? [value] : value;
+            onChange(next.includes("") ? [] : next);
+          }
         }}
         MenuProps={{ slotProps: {
-          paper: { className: "report-multi-menu" },
+          paper: menuPaper,
           list: { "aria-label": selectionLabel, "aria-description": description },
         } }}
       >
@@ -121,37 +148,38 @@ export function PeriodFields({ period, update, compact = false }: {
   update: (values: Record<string, string | undefined>) => void;
   compact?: boolean;
 }) {
+  const fromId = useId();
+  const toId = useId();
   return (
     <>
-      <ReportSelect
-        label="Período"
-        variant={compact ? "period" : undefined}
+      <ReportPeriodSelect
+        labeled={!compact}
         value={period.month}
         options={[...period.options, { value: "todos", label: "Todo o histórico" }, { value: "personalizado", label: "Personalizado" }]}
         onChange={month => update({ mes: month, de: undefined, ate: undefined })}
       />
       {period.month === "personalizado" && (
         <>
-          <label className="report-field">
-            <span>Data inicial</span>
-            <input
-              type="date" max={period.to || period.maxDate} value={period.from}
+          <div className="report-field">
+            <label htmlFor={fromId}>Data inicial</label>
+            <TextField
+              id={fromId} type="date" slotProps={{ htmlInput: { max: period.to || period.maxDate } }} value={period.from}
               onChange={event => {
                 const date = readDate(event.target.value, period.maxDate);
                 if (!date || !period.to || date <= period.to) update({ de: date });
               }}
             />
-          </label>
-          <label className="report-field">
-            <span>Data final</span>
-            <input
-              type="date" min={period.from || undefined} max={period.maxDate} value={period.to}
+          </div>
+          <div className="report-field">
+            <label htmlFor={toId}>Data final</label>
+            <TextField
+              id={toId} type="date" slotProps={{ htmlInput: { min: period.from || undefined, max: period.maxDate } }} value={period.to}
               onChange={event => {
                 const date = readDate(event.target.value, period.maxDate);
                 if (!date || !period.from || date >= period.from) update({ ate: date });
               }}
             />
-          </label>
+          </div>
         </>
       )}
     </>
@@ -163,18 +191,20 @@ export function SearchField({ value, onChange, compact = false }: {
   onChange: (value: string) => void;
   compact?: boolean;
 }) {
-  const ready = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
+  const ready = useControlReady();
+  const id = useId();
   return (
-    <label className={compact ? "balsave-picker-search" : "report-field report-search"}>
-      <span className={compact ? "sr-only" : undefined}>Buscar lançamentos</span>
+    <div className={compact ? "balsave-picker-search" : "report-field report-search"}>
+      <label htmlFor={id} className={compact ? "sr-only" : undefined}>Buscar lançamentos</label>
       {compact && (
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
           <circle cx="10.5" cy="10.5" r="5.5" /><path d="m15 15 4 4" />
         </svg>
       )}
-      <input type="search" value={value} disabled={!ready} onChange={event => onChange(event.target.value)} maxLength={120}
-        placeholder={compact ? "Buscar" : "Digite uma descrição"} />
-    </label>
+      {compact ? <InputBase id={id} fullWidth type="search" value={value} disabled={!ready} onChange={event => onChange(event.target.value)}
+        inputProps={{ maxLength: 120 }} placeholder="Buscar" /> : <TextField id={id} type="search" value={value} disabled={!ready} onChange={event => onChange(event.target.value)}
+        slotProps={{ htmlInput: { maxLength: 120 } }} placeholder="Digite uma descrição" />}
+    </div>
   );
 }
 

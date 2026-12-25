@@ -1,5 +1,11 @@
 "use client";
 
+import { ReportField, ReportInput } from "../../components/details/report-input";
+
+import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+
 import { useState, useTransition } from "react";
 import { SectionCard } from "../../components/cards/section-card";
 import { saveConcentration, type ConcentrationPreferences } from "../../components/preview/concentration-actions";
@@ -20,15 +26,15 @@ export function ConcentrationInsights({ initial, data }: { initial: Concentratio
   const complete = !!data && !data.summary.incomplete && total <= BigInt(Number.MAX_SAFE_INTEGER) && counted.every(resource => resource.eligible && !resource.stale && resource.amountCents !== null && resource.valuedOn);
   return <SectionCard id="concentracao" title="Concentração da carteira" description="Alerta opcional por investimento. Exclusões silenciam alertas, sem alterar o total da carteira.">
     {!preferences ? <p className="report-muted">Não foi possível carregar as preferências.</p> : <>
-      <label><input type="checkbox" checked={preferences.enabled} onChange={event => setPreferences({ ...preferences, enabled: event.target.checked })} /> Ativar alertas de concentração</label>
+      <FormControlLabel control={<Checkbox color="secondary" checked={preferences.enabled} onChange={event => setPreferences({ ...preferences, enabled: event.target.checked })} />} label="Ativar alertas de concentração" />
       {preferences.enabled && <>
-        <label className="report-field">Alertar a partir de (% da carteira)<input type="number" min="1" max="100" step="1" value={preferences.threshold} onChange={event => setPreferences({ ...preferences, threshold: Number(event.target.value) })} /></label>
+        <ReportField className="report-field">Alertar a partir de (% da carteira)<ReportInput type="number" min="1" max="100" step="1" value={preferences.threshold} onChange={event => setPreferences({ ...preferences, threshold: Number(event.target.value) })} /></ReportField>
         <p>Não alertar para:</p>
-        {investments.map(resource => <label key={resource.id} className="report-field"><span><input type="checkbox" checked={preferences.excluded.includes(resource.id)} onChange={event => setPreferences({ ...preferences, excluded: event.target.checked ? [...preferences.excluded, resource.id] : preferences.excluded.filter(id => id !== resource.id) })} /> {resource.name}</span></label>)}
+        {investments.map(resource => <FormControlLabel key={resource.id} control={<Checkbox color="secondary" checked={preferences.excluded.includes(resource.id)} onChange={event => setPreferences({ ...preferences, excluded: event.target.checked ? [...preferences.excluded, resource.id] : preferences.excluded.filter(id => id !== resource.id) })} />} label={resource.name} />)}
       </>}
-      <button className="report-button" type="button" disabled={pending || !Number.isInteger(preferences.threshold) || preferences.threshold < 1 || preferences.threshold > 100} onClick={() => start(async () => {
+      <Button variant="outlined" className="report-button" type="button" disabled={pending || !Number.isInteger(preferences.threshold) || preferences.threshold < 1 || preferences.threshold > 100} onClick={() => start(async () => {
         if (await saveConcentration(viewKey, preferences)) { setSaved(preferences); setMessage("Preferências salvas."); } else setMessage("Não foi possível salvar as preferências.");
-      })}>Salvar preferências</button>
+      })}>Salvar preferências</Button>
       {message && <p role="status">{message}</p>}
       {saved?.enabled && (!complete || !data ? <p className="report-muted">Atualize valores antigos e resolva dados indisponíveis ou duplicados para calcular a concentração.</p> : total <= BigInt(0) ? <p className="report-muted">Cadastre investimentos com saldo positivo para calcular a concentração.</p> : <>
         <p className="report-muted">Critério: participação individual a partir de {saved.threshold}% do total de {formatMoney(Number(total))}. Referência em {formatNumericDate(data.asOf)}.</p>

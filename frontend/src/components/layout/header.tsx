@@ -1,21 +1,28 @@
 "use client";
 
 import { useColorScheme } from "@mui/material/styles";
-import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import logoDark from "../../../../assets/balsave-logo-dark.svg";
-import logoLight from "../../../../assets/balsave-logo-light.svg";
+import Link, { useLinkStatus } from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { getSectionTabs, type Section } from "../../lib/section-tabs";
+import { useControlReady } from "../details/use-control-ready";
+import { Brand } from "./brand";
 import { SignOutForm } from "./sign-out-form";
 
 const sections = [
   { href: "/", label: "Visão geral", mobile: "Início", routes: ["/"], icon: "home" },
-  { href: "/lancamentos", label: "Extrato", mobile: "Extrato", routes: ["/lancamentos", "/a-receber"], icon: "statement" },
-  { href: "/gastos", label: "Gastos", mobile: "Gastos", routes: ["/gastos", "/orcamentos"], icon: "spending" },
-  { href: "/classificacoes", label: "Classificações", mobile: "Classificações", routes: ["/classificacoes", "/categorias", "/etiquetas"], icon: "classifications" },
-  { href: "/contas", label: "Contas", mobile: "Contas", routes: ["/contas", "/cartoes", "/conexoes", "/investimentos", "/patrimonio", "/metas"], icon: "accounts" },
+  { href: "/lancamentos", label: "Extrato", mobile: "Extrato", routes: ["/lancamentos", "/a-receber"], icon: "statement", tabs: "extrato" },
+  { href: "/gastos", label: "Gastos", mobile: "Gastos", routes: ["/gastos", "/orcamentos"], icon: "spending", tabs: "gastos" },
+  { href: "/classificacoes", label: "Classificações", mobile: "Classificações", routes: ["/classificacoes", "/categorias", "/etiquetas"], icon: "classifications", tabs: "classificacoes" },
+  { href: "/contas", label: "Contas", mobile: "Contas", routes: ["/contas", "/cartoes", "/conexoes", "/investimentos", "/patrimonio", "/metas"], icon: "accounts", tabs: "contas" },
   { href: "/simulador", label: "Simulador", mobile: "Simular", routes: ["/simulador"], icon: "calculator" },
 ] as const;
+
+const mobilePrimaryRoutes = ["/", "/lancamentos", "/gastos", "/contas"];
+const subrouteLabels: Record<string, string> = {
+  "/a-receber": "A receber", "/orcamentos": "Orçamentos", "/categorias": "Categorias", "/etiquetas": "Etiquetas",
+  "/cartoes": "Cartões", "/conexoes": "Conexões", "/investimentos": "Investimentos", "/patrimonio": "Patrimônio", "/metas": "Metas",
+};
 
 function Icon({ name }: { name: string }) {
   const paths: Record<string, React.ReactNode> = {
@@ -25,6 +32,8 @@ function Icon({ name }: { name: string }) {
     classifications: <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" />,
     accounts: <path d="m3 9 9-5 9 5v2H3zm0 11h18M6 11v6m4-6v6m4-6v6m4-6v6" />,
     calculator: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8m-8 5h1m6 0h1m-8 4h1m6 0h1" /></>,
+    more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
+    chevron: <path d="m6 9 6 6 6-6" />,
     profile: <><circle cx="12" cy="8" r="3.2" /><path d="M5.5 20v-1.7a6.5 5 0 0 1 13 0V20" /></>,
     moon: <path d="M20.8 14A8.9 8.9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z" />,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
@@ -37,31 +46,29 @@ export function Header({ signedIn, showNavigation, showHomeSignIn }: {
   showNavigation: boolean;
   showHomeSignIn: boolean;
 }) {
-  const pathname = usePathname();
+  const currentPathname = usePathname();
+  const params = useSearchParams();
+  const ready = useControlReady();
+  const pathname = ready ? currentPathname : "";
+  const search = ready ? params.toString() : "";
   const { mode, systemMode, setMode } = useColorScheme();
-  const dark = (mode === "system" ? systemMode : mode) === "dark";
-  const links = (mobile: boolean) => sections.map((section) => {
-    const active = section.routes.some((route) => route === "/" ? pathname === route : pathname === route || pathname.startsWith(`${route}/`));
-    return <Link href={section.href} key={section.href} aria-current={active ? "page" : undefined}>
-      <span className="balsave-nav-icon-wrap"><Icon name={section.icon} /></span>
-      <span>{mobile ? section.mobile : section.label}</span>
-    </Link>;
-  });
+  const dark = ready && (mode === "system" ? systemMode : mode) === "dark";
+  const links = (mobile: boolean) => sections.filter(section => !mobile || mobilePrimaryRoutes.includes(section.href))
+    .map(section => <NavigationGroup key={section.href} section={section} pathname={pathname} search={search} mobile={mobile} />);
   return <>
     <header className="balsave-header">
       <div className="balsave-shell balsave-header-inner">
-        <Link href="/" className="balsave-brand" aria-label="Balsave, visão geral">
-          <Image className="balsave-logo-light" src={logoLight} alt="" width={186} height={48} loading="eager" />
-          <Image className="balsave-logo-dark" src={logoDark} alt="" width={186} height={48} loading="eager" />
+        <Link href="/" className="balsave-brand" aria-label="SalValor, visão geral">
+          <span className="salvalor-brand-full"><Brand /></span><span className="salvalor-brand-compact"><Brand compact /></span>
         </Link>
         {showNavigation && <nav className="balsave-desktop-nav" aria-label="Navegação principal">{links(false)}</nav>}
         <div className="balsave-header-tools">
-          <button className="balsave-theme-toggle" type="button" aria-label="Tema escuro" aria-pressed={dark}
+          <button className="balsave-theme-toggle" type="button" aria-label="Tema escuro" aria-pressed={dark} disabled={!ready}
             onClick={() => setMode(dark ? "light" : "dark")}>
             <span className="balsave-theme-moon"><Icon name="moon" /></span>
             <span className="balsave-theme-sun"><Icon name="sun" /></span>
           </button>
-          {(signedIn || (showHomeSignIn && pathname !== "/acesso")) && <details className="balsave-profile" key={pathname}
+          {(signedIn || (ready && showHomeSignIn && pathname !== "/acesso")) && <details className="balsave-profile" key={pathname}
             onBlur={event => {
               if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
             }}
@@ -80,6 +87,55 @@ export function Header({ signedIn, showNavigation, showHomeSignIn }: {
         </div>
       </div>
     </header>
-    {showNavigation && <nav className="balsave-mobile-nav" aria-label="Navegação principal">{links(true)}</nav>}
+    {showNavigation && <nav className="balsave-mobile-nav" aria-label="Navegação principal">
+      {links(true)}
+      <details className="salvalor-more" key={pathname} onBlur={event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }} onKeyDown={event => {
+        if (event.key === "Escape" && event.currentTarget.open) {
+          event.currentTarget.querySelector("summary")?.focus();
+          event.currentTarget.open = false;
+        }
+      }}>
+        <summary><span className="balsave-nav-icon-wrap"><Icon name="more" /></span>Mais</summary>
+        <div className="salvalor-more-menu">
+          {sections.flatMap(section => section.routes.filter(route => !mobilePrimaryRoutes.includes(route)).map(route =>
+            <Link key={route} href={route} aria-current={pathname === route ? "page" : undefined}>{subrouteLabels[route] ?? section.label}</Link>))}
+        </div>
+      </details>
+    </nav>}
   </>;
+}
+
+function NavigationGroup({ section, pathname, search, mobile }: {
+  section: typeof sections[number]; pathname: string; search: string; mobile: boolean;
+}) {
+  const active = section.routes.some(route => route === "/" ? pathname === route : pathname === route || pathname.startsWith(`${route}/`));
+  const tabs = "tabs" in section ? getSectionTabs(section.tabs as Section, pathname, search) : [];
+  const [open, setOpen] = useState(active);
+  useEffect(() => {
+    if (active) setOpen(true);
+  }, [active]);
+  const id = `nav-group-${section.icon}`;
+  return <div className="salvalor-nav-group">
+    <div className="salvalor-nav-row">
+      <Link href={section.href} aria-current={(mobile || !tabs.length) && pathname === section.href ? "page" : undefined} data-active={active || undefined}>
+        <span className="balsave-nav-icon-wrap"><Icon name={section.icon} /></span>
+        <span>{mobile ? section.mobile : section.label}</span>
+        <NavigationPending />
+      </Link>
+      {!mobile && section.routes.length > 1 && <button type="button" className="salvalor-nav-expand" aria-expanded={open} aria-controls={id}
+        aria-label={`${open ? "Recolher" : "Expandir"} ${section.label}`} onClick={() => setOpen(!open)}><Icon name="chevron" /></button>}
+    </div>
+    {!mobile && section.routes.length > 1 && <div id={id} className="salvalor-subnav" hidden={!open}>
+      {tabs.map(tab => <Link key={tab.label} href={tab.href} aria-current={tab.active ? "page" : undefined}>{tab.label}<NavigationPending /></Link>)}
+    </div>}
+  </div>;
+}
+
+function NavigationPending() {
+  const { pending } = useLinkStatus();
+  return pending ? <span className="salvalor-nav-pending" role="status">
+    <span className="salvalor-nav-spinner" aria-hidden="true" /><span className="sr-only">Carregando…</span>
+  </span> : null;
 }

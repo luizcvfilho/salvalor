@@ -55,18 +55,3 @@ export function ReportLayout({ title, description, controls, dashboardMonth, das
     </main>
   );
 }
-
-export function ReportNavigation({ label, options }: {
-  label: string;
-  options: { label: string; href: string; active: boolean }[];
-}) {
-  return (
-    <nav className="report-navigation" aria-label={label}>
-      {options.map(option => (
-        <Link key={option.label} href={option.href} aria-current={option.active ? "page" : undefined}>
-          {option.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}

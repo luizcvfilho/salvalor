@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const entry = "10000000-0000-0000-0000-000000000001.20000000-0000-0000-0000-000000000001";
 
-test("creates, assigns, renames, filters and removes personal tags", async ({ page, request }) => {
+test("creates, assigns, renames, filters and removes personal tags", async ({ page, request, isMobile }) => {
   expect((await request.post("http://127.0.0.1:8106/reset")).ok()).toBe(true);
   await page.goto("/acesso");
   await page.getByLabel("E-mail").fill("browser-owner@category-e2e.example.test");
@@ -51,18 +51,29 @@ test("creates, assigns, renames, filters and removes personal tags", async ({ pa
 
   const tagFilter = page.getByRole("combobox", { name: "Filtrar por etiquetas" });
   const tagOptions = page.getByRole("listbox", { name: "Etiquetas" });
+  const openMobileFilters = async () => {
+    if (isMobile) await page.getByRole("button", { name: /^Filtros(?: \(\d+\))?$/ }).tap();
+  };
+  const applyMobileFilters = async () => {
+    if (isMobile) await page.getByRole("button", { name: "Aplicar filtros", exact: true }).tap();
+  };
+  await openMobileFilters();
   await tagFilter.click();
   const purchase = ledger.getByRole("link", { name: "Loja de equipamentos", exact: true });
   await tagOptions.getByRole("option", { name: "Outra etiqueta" }).click();
   await expect(tagOptions.getByRole("option", { name: "Outra etiqueta" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
   await expect(tagFilter).toBeFocused();
+  await applyMobileFilters();
   await expect(purchase).toHaveCount(0);
+  await openMobileFilters();
   await tagFilter.click();
   await tagOptions.getByRole("option", { name: "Limpar etiquetas" }).click();
   await page.keyboard.press("Escape");
+  await applyMobileFilters();
   await expect(page).not.toHaveURL(/etiquetas=/);
   await expect(purchase).toHaveCount(1);
+  await openMobileFilters();
   await tagFilter.click();
   for (const name of ["Escritório", "Viagem"]) {
     const filter = tagOptions.getByRole("option", { name, exact: true });
@@ -71,10 +82,12 @@ test("creates, assigns, renames, filters and removes personal tags", async ({ pa
   }
   await page.keyboard.press("Escape");
   await expect(tagFilter).toHaveText("Etiquetas (2)");
+  await applyMobileFilters();
   await expect(page).toHaveURL(/etiquetas=/);
   await expect(purchase).toHaveCount(1);
   await expect(ledger.locator("dl").getByText(/^R\$\s125,00$/)).toBeVisible();
-  await page.getByLabel("Período").selectOption({ label: "Personalizado" });
+  await page.getByRole("combobox", { name: "Período" }).click();
+  await page.getByRole("option", { name: "Personalizado" }).click();
   await page.getByLabel("Data final").fill("2026-11-14");
   await expect(purchase).toHaveCount(0);
   await expect(ledger.locator("dl").getByText(/^R\$\s0,00$/)).toHaveCount(3);
@@ -82,7 +95,11 @@ test("creates, assigns, renames, filters and removes personal tags", async ({ pa
   await expect(purchase).toHaveCount(1);
 
   await page.getByRole("link", { name: "Voltar ao painel" }).click();
+  await expect(page).toHaveURL(/etiquetas=/);
+  if (!await tagFilter.isVisible()) await page.getByText("Filtros · ativos", { exact: true }).click();
   await expect(tagFilter).toHaveText("Etiquetas (2)");
+  const dashboardFilters = page.getByRole("dialog", { name: "Filtros", exact: true });
+  if (await dashboardFilters.isVisible()) await dashboardFilters.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(page.getByRole("region", { name: "Gastos por categoria" }).getByText(/^R\$\s125,00$/)).toBeVisible();
   await page.getByRole("link", { name: "Ver gastos", exact: true }).click();
   await expect(page).toHaveURL(/etiquetas=/);

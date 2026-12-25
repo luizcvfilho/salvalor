@@ -1,0 +1,5 @@
+.wordmark, .monogram { display: inline-flex; align-items: center; justify-content: center; line-height: 1; color: var(--brand-ink, var(--ink)); }
+.wordmark { font-family: "Inter Variable", system-ui, sans-serif; font-size: 21px; font-weight: 730; letter-spacing: .1em; white-space: nowrap; }
+.accent { color: var(--brand-accent, var(--green)); }
+.monogram { width: 34px; height: 34px; border-radius: 8px; background: #193e38; color: #f5f7fa; }
+.accentStroke { stroke: #56c994; }

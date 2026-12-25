@@ -1,5 +1,12 @@
 "use client";
 
+import { ReportField, ReportInput } from "./report-input";
+
+import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+
+import { NativeSelectField } from "./native-select-field";
 import { useState, useTransition } from "react";
 import type { TransactionTag } from "../../lib/finance";
 import { useSessionViewKey } from "../layout/session-view-provider";
@@ -54,43 +61,40 @@ export function TagEditor({ entryId, tagIds, tags }: { entryId: string; tagIds: 
               <legend>Etiquetas deste lançamento</legend>
               <div className="report-tag-editor-options">
                 {tags.map(tag => (
-                  <label key={tag.id} className="report-choice report-tag-option">
-                    <input type="checkbox" checked={selected.includes(tag.id)} onChange={event => {
+                  <FormControlLabel key={tag.id} control={
+                    <Checkbox color="secondary" checked={selected.includes(tag.id)} onChange={event => {
                       setDraft(event.target.checked ? [...selected, tag.id] : selected.filter(id => id !== tag.id));
                       setNotice(undefined);
-                    }} />
-                    <span>{tag.name}</span>
-                  </label>
+                    }} />}
+                    label={tag.name}
+                  />
                 ))}
               </div>
             </fieldset>
-            <button className="report-button" type="submit" disabled={pending || !draft}>Salvar etiquetas</button>
+            <Button variant="outlined" className="report-button" type="submit" disabled={pending || !draft}>Salvar etiquetas</Button>
           </form>
         )}
         <form action={create} className="report-filters">
-          <label className="report-field">
+          <ReportField className="report-field">
             <span>Nome da nova etiqueta</span>
-            <input value={name} maxLength={80} required disabled={pending} onChange={event => setName(event.target.value)} />
-          </label>
-          <button className="report-button" type="submit" disabled={pending || !name.trim()}>Criar etiqueta</button>
+            <ReportInput value={name} maxLength={80} required disabled={pending} onChange={event => setName(event.target.value)} />
+          </ReportField>
+          <Button variant="outlined" className="report-button" type="submit" disabled={pending || !name.trim()}>Criar etiqueta</Button>
         </form>
         {tags.length > 0 && (
           <form action={rename} className="report-filters">
-            <label className="report-field">
-              <span>Etiqueta para renomear</span>
-              <select value={renameId} disabled={pending} onChange={event => {
+            <NativeSelectField label="Etiqueta para renomear" value={renameId} disabled={pending} onChange={event => {
                 setRenameId(event.target.value);
                 setRenameName(tags.find(tag => tag.id === event.target.value)?.name ?? "");
               }}>
                 <option value="">Selecione uma etiqueta</option>
                 {tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
-              </select>
-            </label>
-            <label className="report-field">
+              </NativeSelectField>
+            <ReportField className="report-field">
               <span>Novo nome da etiqueta</span>
-              <input value={renameName} maxLength={80} required disabled={pending || !renameId} onChange={event => setRenameName(event.target.value)} />
-            </label>
-            <button className="report-button" type="submit" disabled={pending || !renameId || !renameName.trim()}>Renomear etiqueta</button>
+              <ReportInput value={renameName} maxLength={80} required disabled={pending || !renameId} onChange={event => setRenameName(event.target.value)} />
+            </ReportField>
+            <Button variant="outlined" className="report-button" type="submit" disabled={pending || !renameId || !renameName.trim()}>Renomear etiqueta</Button>
           </form>
         )}
       </div>

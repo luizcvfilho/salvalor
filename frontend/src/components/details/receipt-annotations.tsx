@@ -1,5 +1,9 @@
 "use client";
 
+import { ReportField, ReportInput } from "./report-input";
+
+import Button from "@mui/material/Button";
+
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 
 type Annotation = { classification: string; tags: string[] };
@@ -81,20 +85,20 @@ export function ReceiptEditor({ id, annotation = emptyAnnotation }: { id: string
     <form onSubmit={save}>
       <p className="report-muted">A classificação e as tags destes dados fictícios são salvas neste navegador.</p>
       <div className="report-filters">
-        <label className="report-field">
+        <ReportField className="report-field">
           <span>Classificação</span>
-          <input value={classification} maxLength={60} onChange={event => { setClassification(event.target.value); setMessage(""); }} />
-        </label>
-        <label className="report-field report-search">
+          <ReportInput value={classification} maxLength={60} onChange={event => { setClassification(event.target.value); setMessage(""); }} />
+        </ReportField>
+        <ReportField className="report-field report-search">
           <span>Tags</span>
-          <input
+          <ReportInput
             value={tags}
             maxLength={272}
             aria-describedby="tags-help"
             onChange={event => { setTags(event.target.value); setMessage(""); }}
           />
-        </label>
-        <button type="submit" className="report-button">Salvar</button>
+        </ReportField>
+        <Button variant="outlined" type="submit" className="report-button">Salvar</Button>
       </div>
       <p className="report-muted" id="tags-help">Separe com vírgulas. Até 8 tags de 32 caracteres cada.</p>
       <p className="report-muted" role="status">{message}</p>

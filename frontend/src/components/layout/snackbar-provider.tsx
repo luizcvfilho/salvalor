@@ -19,7 +19,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
       autoHideDuration={5000} transitionDuration={0}
       anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
       onClose={(_, reason) => { if (reason !== "clickaway") dismiss(); }}
-      action={<Button onClick={dismiss} color="inherit" aria-label="Fechar notificação" sx={{ minHeight: "44px" }}>Fechar</Button>}
+      action={<Button onClick={dismiss} color="inherit" aria-label="Fechar notificação">Fechar</Button>}
       sx={{ "@media (max-width: 760px)": { bottom: "calc(76px + env(safe-area-inset-bottom))" } }}
       slotProps={{ content: { role: "group", sx: { bgcolor: "var(--green-soft)", color: "var(--ink)",
         border: "1px solid var(--green-border)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow)" } } }} />}

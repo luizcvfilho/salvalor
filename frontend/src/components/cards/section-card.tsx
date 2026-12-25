@@ -32,7 +32,7 @@ export function SectionCard({ id, title, description, action, href, linkLabel, c
         minWidth: 0,
         p: flushContent ? 0 : "var(--panel-padding)",
         color: "var(--text-primary)",
-        bgcolor: highlighted ? "var(--surface)" : "var(--background)",
+        bgcolor: highlighted ? "var(--surface)" : "var(--panel-surface)",
         borderColor: "var(--border)",
         borderRadius: "var(--radius-card)",
         backgroundImage: "none",

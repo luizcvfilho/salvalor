@@ -1,5 +1,10 @@
 "use client";
 
+import { ReportField, ReportInput } from "../../components/details/report-input";
+
+import Button from "@mui/material/Button";
+
+import { NativeSelectField } from "../../components/details/native-select-field";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -34,16 +39,16 @@ export function AddManualAccount({ kind }: { kind: Method }) {
   const labels = accountLabels[kind];
   const close = () => setStep(undefined);
   return <>
-    <button className={`report-button ${styles.primary}`} type="button" onClick={() => setStep("choose")}>{labels.add}</button>
+    <Button variant="outlined" className={`report-button ${styles.primary}`} type="button" onClick={() => setStep("choose")}>{labels.add}</Button>
     {step === "choose" && <CatalogDialog title={labels.add} onClose={close}>
       <div className={styles.choices}>
-        <button type="button" className="report-button" onClick={() => { setId(crypto.randomUUID()); setStep("form"); }}>
-          Cadastrar manualmente<small>Registre suas movimentações pelo Balsave.</small>
-        </button>
+        <Button variant="outlined" type="button" className="report-button" onClick={() => { setId(crypto.randomUUID()); setStep("form"); }}>
+          Cadastrar manualmente<small>Registre suas movimentações pelo SalValor.</small>
+        </Button>
         <Link className="report-button" href="/conexoes">
           Conectar via Open Finance<small>Importe as movimentações da instituição.</small>
         </Link>
-        <button type="button" className="report-button" onClick={close}>Cancelar</button>
+        <Button variant="outlined" type="button" className="report-button" onClick={close}>Cancelar</Button>
       </div>
     </CatalogDialog>}
     {step === "form" && <AccountForm id={id} kind={kind} onClose={close} />}
@@ -64,9 +69,9 @@ export function ManageManualAccount({ record, kind }: { record: AccountRecord; k
   const close = () => setDialog(undefined);
   return <>
     <div className="report-filters">
-      {!archived && <button type="button" className="report-button" onClick={() => setDialog("edit")}>{labels.edit}</button>}
-      <button type="button" className="report-button" onClick={() => setDialog("archive")}>{archiveLabel}</button>
-      <button type="button" className={`report-button ${styles.danger}`} onClick={() => setDialog("remove")}>{labels.remove}</button>
+      {!archived && <Button variant="outlined" type="button" className="report-button" onClick={() => setDialog("edit")}>{labels.edit}</Button>}
+      <Button variant="outlined" type="button" className="report-button" onClick={() => setDialog("archive")}>{archiveLabel}</Button>
+      <Button variant="outlined" type="button" className={`report-button ${styles.danger}`} onClick={() => setDialog("remove")}>{labels.remove}</Button>
     </div>
     {dialog === "edit" && <AccountForm id={record.id} kind={kind} record={record} onClose={close} />}
     {dialog === "archive" && <ManualDialog title={archiveLabel} action={setManualAccountArchived} submitLabel={archiveLabel}
@@ -105,27 +110,25 @@ function AccountForm({ id, kind, record, onClose }: {
     <input type="hidden" name="kind" value={kind} />
     <input type="hidden" name="create" value={String(!record)} />
     <div className={styles.fields}>
-      <label className="report-field">{forCard ? "Nome do cartão" : "Nome da conta"}
-        <input name="name" required maxLength={80} defaultValue={record?.name} />
-      </label>
-      <label className="report-field">Instituição (opcional)<input name="institution" maxLength={80} defaultValue={manual?.institution} /></label>
-      <label className="report-field">{forCard ? "Valor já em aberto (R$)" : "Saldo inicial (R$)"}
-        <input name="opening" inputMode="decimal" maxLength={17} defaultValue={decimalInput(manual?.openingCents ?? 0)} required />
-      </label>
-      <label className="report-field">Data de referência
-        <input name="openingOn" type="date" min="1900-01-01" max={asOf} defaultValue={manual?.openingOn ?? asOf} required />
-      </label>
+      <ReportField className="report-field">{forCard ? "Nome do cartão" : "Nome da conta"}
+        <ReportInput name="name" required maxLength={80} defaultValue={record?.name} />
+      </ReportField>
+      <ReportField className="report-field">Instituição (opcional)<ReportInput name="institution" maxLength={80} defaultValue={manual?.institution} /></ReportField>
+      <ReportField className="report-field">{forCard ? "Valor já em aberto (R$)" : "Saldo inicial (R$)"}
+        <ReportInput name="opening" inputMode="decimal" maxLength={17} defaultValue={decimalInput(manual?.openingCents ?? 0)} required />
+      </ReportField>
+      <ReportField className="report-field">Data de referência
+        <ReportInput name="openingOn" type="date" min="1900-01-01" max={asOf} defaultValue={manual?.openingOn ?? asOf} required />
+      </ReportField>
       {forCard && <>
-        <label className="report-field">Dia de fechamento<input name="closingDay" type="number" min={1} max={31} defaultValue={manual?.closingDay ?? undefined} required /></label>
-        <label className="report-field">Dia de vencimento<input name="dueDay" type="number" min={1} max={31} defaultValue={manual?.dueDay ?? undefined} required /></label>
-        <label className="report-field">Limite (R$, opcional)<input name="limit" inputMode="decimal" maxLength={16} defaultValue={decimalInput(card?.limitCents)} /></label>
-        <label className="report-field">Últimos quatro dígitos (opcional)<input name="lastFour" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" defaultValue={card?.lastFour} /></label>
-        <label className={`report-field ${styles.full}`}>Conta de pagamento (opcional)
-          <select name="paymentAccountId" defaultValue={manual?.paymentAccountId ?? ""}>
+        <ReportField className="report-field">Dia de fechamento<ReportInput name="closingDay" type="number" min={1} max={31} defaultValue={manual?.closingDay ?? undefined} required /></ReportField>
+        <ReportField className="report-field">Dia de vencimento<ReportInput name="dueDay" type="number" min={1} max={31} defaultValue={manual?.dueDay ?? undefined} required /></ReportField>
+        <ReportField className="report-field">Limite (R$, opcional)<ReportInput name="limit" inputMode="decimal" maxLength={16} defaultValue={decimalInput(card?.limitCents)} /></ReportField>
+        <ReportField className="report-field">Últimos quatro dígitos (opcional)<ReportInput name="lastFour" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" defaultValue={card?.lastFour} /></ReportField>
+        <NativeSelectField label="Conta de pagamento (opcional)" className={`report-field ${styles.full}`} name="paymentAccountId" defaultValue={manual?.paymentAccountId ?? ""}>
             <option value="">Selecionar depois</option>
             {accounts.filter(account => account.manual).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
-          </select>
-        </label>
+          </NativeSelectField>
       </>}
     </div>
   </ManualDialog>;

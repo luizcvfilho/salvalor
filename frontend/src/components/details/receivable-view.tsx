@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { useFinancialReports } from "../../data/financial-reports";
 import type { Transaction } from "../../lib/finance";
 import { formatDate, formatMoney } from "../../lib/format";
@@ -49,7 +48,7 @@ export function ReceivablesList({ transactionHref }: { transactionHref: (id: str
       <GroupSummary group={group} transactionHref={transactionHref} />
       {!group.expense && group.receipts.map(item => <div key={item.creditId}>
         <p className="report-strong">Remover vínculo: {item.credit?.name ?? "crédito indisponível"}</p>
-      <ReceivableLinkEditor expenses={[]} credits={credits.filter(credit => credit.id === item.creditId)} expectationsByExpense={expectationsByExpense} initial={{ expenseId: group.expenseId, creditId: item.creditId, expectationId: item.expectationId, amountCents: item.amountCents }} />
+      <ReceivableLinkEditor label="Remover vínculo" context={item.credit} expenses={[]} credits={credits.filter(credit => credit.id === item.creditId)} expectationsByExpense={expectationsByExpense} initial={{ expenseId: group.expenseId, creditId: item.creditId, expectationId: item.expectationId, amountCents: item.amountCents }} />
       </div>)}
     </li>)}</ul> : <>
       <p className="report-muted">Abra uma despesa para definir valores a receber ou vincular um crédito.</p>
@@ -61,7 +60,6 @@ export function ReceivablesList({ transactionHref }: { transactionHref: (id: str
 export function ReceivableDetail({ transaction }: { transaction: Transaction }) {
   const { href } = useReportQuery();
   const { receivables, reportedTransactions } = useFinancialReports();
-  const [open, setOpen] = useState(false);
   const expenses = reportedTransactions.filter(item => item.kind === "expense" && eligibleTransaction(item));
   const credits = reportedTransactions.filter(item => (item.kind === "income" || item.kind === "credit") && eligibleTransaction(item));
   const expectationsByExpense = new Map(receivables.map(group => [group.expenseId, group.expectations]));
@@ -75,15 +73,12 @@ export function ReceivableDetail({ transaction }: { transaction: Transaction }) 
     {isExpense && <ReceivablePlanEditor expense={transaction} expectations={expenseGroup?.expectations ?? []} />}
     {expenseGroup?.receipts.map(item => <div key={item.creditId}>
       <p className="report-strong">Corrigir vínculo: {item.credit?.name ?? "crédito indisponível"}</p>
-      <ReceivableLinkEditor expenses={isExpense ? [transaction] : []} credits={item.credit && eligibleTransaction(item.credit) ? [item.credit] : []} expectationsByExpense={expectationsByExpense} initial={{ expenseId: transaction.id, creditId: item.creditId, expectationId: item.expectationId, amountCents: item.amountCents }} />
+      <ReceivableLinkEditor context={transaction} expenses={isExpense ? [transaction] : []} credits={item.credit && eligibleTransaction(item.credit) ? [item.credit] : []} expectationsByExpense={expectationsByExpense} initial={{ expenseId: transaction.id, creditId: item.creditId, expectationId: item.expectationId, amountCents: item.amountCents }} />
     </div>)}
     {isCredit && linked.map(({ group, item }) => <div key={group.expenseId}>
       <p className="report-strong">Vínculo atual: {group.expense?.name ?? "despesa indisponível"}</p>
-      <ReceivableLinkEditor expenses={expenses.filter(expense => expense.date <= transaction.date)} credits={[transaction]} expectationsByExpense={expectationsByExpense} previousExpenseId={group.expenseId} initial={{ expenseId: group.expenseId, creditId: transaction.id, expectationId: item.expectationId, amountCents: item.amountCents }} />
+      <ReceivableLinkEditor context={transaction} expenses={expenses.filter(expense => expense.date <= transaction.date)} credits={[transaction]} expectationsByExpense={expectationsByExpense} previousExpenseId={group.expenseId} initial={{ expenseId: group.expenseId, creditId: transaction.id, expectationId: item.expectationId, amountCents: item.amountCents }} />
     </div>)}
-    {(isExpense || (isCredit && linked.length === 0)) && <>
-      <button className="report-button" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{isCredit ? "Vincular a uma despesa" : "Vincular crédito recebido"}</button>
-      {open && <ReceivableLinkEditor expenses={isExpense ? [transaction] : expenses.filter(expense => expense.date <= transaction.date)} credits={isCredit ? [transaction] : credits.filter(item => item.date >= transaction.date && !receivables.some(group => group.receipts.some(receipt => receipt.creditId === item.id)))} expectationsByExpense={expectationsByExpense} onSaved={() => setOpen(false)} />}
-    </>}
+    {(isExpense || (isCredit && linked.length === 0)) && <ReceivableLinkEditor context={transaction} label={isCredit ? "Vincular a uma despesa" : "Vincular crédito recebido"} expenses={isExpense ? [transaction] : expenses.filter(expense => expense.date <= transaction.date)} credits={isCredit ? [transaction] : credits.filter(item => item.date >= transaction.date && !receivables.some(group => group.receipts.some(receipt => receipt.creditId === item.id)))} expectationsByExpense={expectationsByExpense} />}
   </SectionCard>;
 }

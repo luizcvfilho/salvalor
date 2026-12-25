@@ -18,9 +18,25 @@ test("splits imported expenses and reports only the owner's net expense", async 
 
   await page.goto(`/lancamentos?lancamento=${entryId(2)}`);
   await page.getByRole("button", { name: "Definir valores a receber" }).click();
+  const plan = page.getByRole("dialog", { name: "Definir valores a receber" });
+  await expect(plan).toBeVisible();
   for (const [index, name] of ["Ana", "Bruno"].entries()) {
     await page.getByRole("button", { name: "Adicionar pessoa" }).click();
     await page.getByLabel(`Nome ${index + 1}`, { exact: true }).fill(name);
+    if (index === 0) {
+      await plan.getByRole("button", { name: "Cancelar" }).click();
+      const discard = page.getByRole("dialog", { name: "Descartar alterações?" });
+      await expect(discard).toBeVisible();
+      await discard.getByRole("button", { name: "Continuar editando" }).click();
+      await expect(plan.getByLabel("Nome 1", { exact: true })).toHaveValue("Ana");
+      await page.keyboard.press("Escape");
+      await expect(discard).toBeVisible();
+      await discard.getByRole("button", { name: "Descartar alterações" }).click();
+      await expect(plan).toHaveCount(0);
+      await page.getByRole("button", { name: "Definir valores a receber" }).click();
+      await plan.getByRole("button", { name: "Adicionar pessoa" }).click();
+      await plan.getByLabel("Nome 1", { exact: true }).fill("Ana");
+    }
   }
   const includeSelf = page.getByRole("checkbox", { name: "Incluir minha parte na divisão" });
   const split = page.getByRole("button", { name: "Dividir igualmente", exact: true });
@@ -36,7 +52,16 @@ test("splits imported expenses and reports only the owner's net expense", async 
     await amount.fill("33,33");
   }
   await page.getByRole("button", { name: "Salvar valores" }).click();
+  await expect(plan).toHaveCount(0);
   await expect(page.getByText("Valores a receber salvos.")).toBeVisible();
+  await page.getByRole("button", { name: "Definir valores a receber" }).click();
+  await plan.getByRole("button", { name: "Remover pessoa" }).nth(1).click();
+  await plan.getByRole("button", { name: "Adicionar pessoa" }).click();
+  await plan.getByLabel("Nome 2", { exact: true }).fill("Bruno");
+  await plan.getByLabel("Valor a receber (R$)", { exact: true }).nth(1).fill("33,33");
+  await plan.getByRole("button", { name: "Cancelar" }).click();
+  await page.getByRole("dialog", { name: "Descartar alterações?" }).getByRole("button", { name: "Descartar alterações" }).click();
+  await expect(plan).toHaveCount(0);
 
   for (const [credit, name] of [[3, "Ana"], [4, "Bruno"]] as const) {
     await page.goto(`/lancamentos?lancamento=${entryId(credit)}`);
@@ -45,6 +70,21 @@ test("splits imported expenses and reports only the owner's net expense", async 
     await page.getByRole("combobox", { name: "Pessoa (opcional)", exact: true }).selectOption({ label: name });
     await page.getByRole("button", { name: "Salvar vínculo" }).click();
     await expect(page.getByText("Vínculo atual: Jantar dividido", { exact: true })).toBeVisible();
+    if (name === "Ana") {
+      await page.getByRole("button", { name: "Corrigir vínculo", exact: true }).click();
+      const editor = page.getByRole("dialog", { name: "Corrigir vínculo" });
+      await editor.getByLabel("Parcela deste crédito (R$)").fill("10,00");
+      await page.keyboard.press("Escape");
+      const discard = page.getByRole("dialog", { name: "Descartar alterações?" });
+      await expect(discard).toBeVisible();
+      await discard.getByRole("button", { name: "Continuar editando" }).click();
+      await expect(editor.getByLabel("Parcela deste crédito (R$)")).toHaveValue("10,00");
+      await editor.getByRole("button", { name: "Cancelar" }).click();
+      await discard.getByRole("button", { name: "Descartar alterações" }).click();
+      await page.getByRole("button", { name: "Corrigir vínculo", exact: true }).click();
+      await expect(editor.getByLabel("Parcela deste crédito (R$)")).not.toHaveValue("10,00");
+      await editor.getByRole("button", { name: "Cancelar" }).click();
+    }
   }
 
   await page.goto(`/lancamentos?lancamento=${entryId(6)}`);
@@ -69,7 +109,8 @@ test("splits imported expenses and reports only the owner's net expense", async 
   await expect(page.getByRole("link", { name: "Jantar dividido", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Compra da empresa", exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Compras no período" }).locator("dl").getByText(/^R\$\s33,34$/)).toBeVisible();
-  await page.getByLabel("Valor", { exact: true }).selectOption({ label: "Bruto" });
+  await page.getByRole("combobox", { name: "Valor", exact: true }).click();
+  await page.getByRole("option", { name: "Bruto", exact: true }).click();
   await expect(page.getByRole("link", { name: "Compra da empresa", exact: true })).toBeVisible();
 
   expect((await request.post(`${fixture}/controls`, { data: { missingCredit: true } })).ok()).toBe(true);
@@ -78,4 +119,10 @@ test("splits imported expenses and reports only the owner's net expense", async 
   await expect(page).toHaveURL(/\/a-receber$/);
   await expect(page.getByText("Crédito indisponível", { exact: true })).toBeVisible();
   await expect(page.getByText(/parte do valor vinculado está indisponível/)).toBeVisible();
+  await page.goto(`/lancamentos?lancamento=${entryId(2)}`);
+  const unavailable = page.getByText("Corrigir vínculo: crédito indisponível", { exact: true }).locator("..");
+  await unavailable.getByRole("button", { name: "Corrigir vínculo" }).click();
+  const unavailableDialog = page.getByRole("dialog", { name: "Corrigir vínculo" });
+  await expect(unavailableDialog.getByRole("button", { name: "Remover vínculo" })).toBeVisible();
+  await unavailableDialog.getByRole("button", { name: "Fechar" }).click();
 });

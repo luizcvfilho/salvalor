@@ -1,9 +1,9 @@
 
-# Balsave - Development Instructions
+# SalValor - Development Instructions
 
 ## Project Overview
 
-Balsave is a private, responsive web application for personal finance.
+SalValor is a private, responsive web application for personal finance.
 It runs in desktop browsers and Safari on iPhone. On iPhone, users can
 also install it as a PWA from Safari.
 
@@ -69,7 +69,7 @@ Do not invent Pluggy endpoints or fields.
 
 ## Brand Identity
 
-Brand name: Balsave
+Brand name: SalValor
 
 Tagline:
 "Controle, patrimônio e evolução."
@@ -83,17 +83,15 @@ Brand attributes:
 - Modern
 - Clear
 
-The logo pairs the Balsave wordmark with a monogram and ascending arrow. Use white and graphite surfaces with green accents for navigation, balance charts, and the transaction table. [Light logo](assets/balsave-logo-light.svg) · [Dark logo](assets/balsave-logo-dark.svg) · [Approved prototype](docs/design/balsave-identity/README.md)
+The wordmark uses uppercase Inter with a graphite or light `SAL` and green `VALOR`. The compact mark pairs a neutral `S` with a green `V`. Use graphite surfaces with green accents and preserve the light theme. [Brand component](frontend/src/components/layout/brand.tsx) · [Compact mark](frontend/public/icons/salvalor.svg)
 
 ## Theme Tokens
 
-Use the CSS tokens for the light and dark palettes, border radii, and spacing. The stylesheet also provides base styles for the page and financial cards. [Balsave theme CSS](assets/balsave-theme.css)
+Use the CSS tokens for the light and dark palettes, border radii, and spacing. The stylesheet also provides base styles for the page and financial cards. [SalValor theme CSS](assets/balsave-theme.css)
 
 ## Typography
 
-- Playfair Display for editorial headings
-- Inter for interface elements, financial data,
-  buttons, tables and navigation
+- Inter for headings, interface elements, financial data, buttons and navigation
 
 Use tabular numerals for monetary values.
 
@@ -101,6 +99,8 @@ Use tabular numerals for monetary values.
 
 - Make all core workflows available in desktop browsers and on iPhone.
 - Use wider layouts on desktop for dashboards, charts, tables, and filters.
+- Use a desktop sidebar with nested links and an iPhone bottom navigation bar.
+- Show ledger entries in a list with their categories visible.
 - Adapt navigation, forms, charts, and tables to small screens and touch on iPhone.
 - Support keyboard navigation and visible focus on desktop, and use comfortable touch targets on iPhone.
 - Minimal visual clutter
@@ -125,6 +125,7 @@ The dashboard should prioritize:
   as displayed when documenting navigation.
 - Prefer simple, maintainable solutions.
 - Use reusable components.
+- Prefer existing Material UI components for controls. Reuse the shared report fields for filters and preserve native form semantics where needed.
 - Separate business logic from UI components.
 - Use TypeScript strict mode.
 - Add tests for important financial calculations.

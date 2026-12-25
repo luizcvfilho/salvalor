@@ -1,6 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import Accordion from "@mui/material/Accordion";
+import AccordionActions from "@mui/material/AccordionActions";
+import AccordionDetails from "@mui/material/AccordionDetails";
+import AccordionSummary from "@mui/material/AccordionSummary";
+import Button from "@mui/material/Button";
+import Link from "next/link";
+import { SectionNavigation } from "../../components/details/section-navigation";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { SectionCard } from "../../components/cards/section-card";
 import { CategorySelector, TagSelector } from "../../components/details/classification-selectors";
 import { CategoryEditor } from "../../components/details/category-editor";
@@ -8,7 +15,7 @@ import { DemoRefundDetail, DemoRefunds } from "../../components/details/demo-ref
 import { ReceivableDetail, ReceivablesList } from "../../components/details/receivable-view";
 import { ReceiptEditor, useReceiptAnnotations } from "../../components/details/receipt-annotations";
 import { matchesSearch, PeriodFields, ReportMultiSelect, ReportSelect, SearchField, usePeriod } from "../../components/details/report-filters";
-import { ReportLayout, ReportNavigation } from "../../components/details/report-layout";
+import { ReportLayout } from "../../components/details/report-layout";
 import { ReportMetrics } from "../../components/details/report-metrics";
 import { useReportQuery } from "../../components/details/report-query";
 import { TagEditor } from "../../components/details/tag-editor";
@@ -17,12 +24,12 @@ import { CategoryChip, TagChip } from "../../components/details/transaction-clas
 import { kindOptions, orderOptions, useCategoryOptions } from "../../components/details/transaction-filters";
 import { TransactionReconciliation } from "../../components/details/transaction-reconciliation";
 import { InstitutionLabel, orderedTransactions, TransactionTable } from "../../components/details/transaction-table";
+import { useControlReady } from "../../components/details/use-control-ready";
 import { cardLabel } from "../../data/financial-data";
 import { useFinancialReports } from "../../data/financial-reports";
 import { bankBalanceImpact, isIncoming, matchesTransactionTags, type Transaction, transactionCategory, transactionCategoryKey, transactionKindLabels, transactionTotals } from "../../lib/finance";
 import { formatDate, formatMoney, formatNumericDate, formatSignedMoney } from "../../lib/format";
-import { optionValue, optionValues, reportHref } from "../../lib/report-links";
-import Link from "next/link";
+import { optionValue, optionValues, reportHref, type ReportQueryValues } from "../../lib/report-links";
 import { ManualMovementAction } from "./manual-movement-controls";
 import styles from "./transactions-page.module.css";
 
@@ -38,8 +45,6 @@ export function TransactionsPage() {
   const selected = reportedTransactions.find(transaction => transaction.id === id);
   const [search, setSearch] = useState("");
   const transactionHref = (entryId: string) => href({ lancamento: entryId });
-  const receivablesQuery = new URLSearchParams(params);
-  receivablesQuery.delete("aba");
 
   if (id) {
     const fromReceivables = params.get("origem") === "a-receber";
@@ -73,16 +78,32 @@ export function TransactionsPage() {
         <div className="report-filters report-heading-filters">
           <ManualMovementAction />
           <PeriodFields period={period} update={update} compact />
-          <TagFilter tags={tagFilter.tags} selected={tagFilter.selected} update={update} />
+          {tagFilter.tags.length > 0 && <div className={styles.desktopTags}>
+            <TagFilter tags={tagFilter.tags} selected={tagFilter.selected} onChange={values => update({ etiquetas: values.join(",") || undefined })} />
+          </div>}
         </div>
       )}>
-      <ReportNavigation label="Detalhes do extrato" options={[
-        { label: "Lançamentos", href: href({ aba: undefined }), active: !refunds && !receivables },
-        { label: "A receber", href: reportHref("/a-receber", receivablesQuery), active: receivables || refunds },
-      ]} />
+      <SectionNavigation section="extrato" label="Detalhes do extrato" />
       {receivables ? <ReceivablesList transactionHref={transactionHref} /> : refunds ? <DemoRefunds transactionHref={transactionHref} /> : <TransactionLedger period={period} search={search} setSearch={setSearch} tagFilter={tagFilter} />}
     </ReportLayout>
   );
+}
+
+type LedgerFilters = {
+  types: ReadonlySet<string>;
+  banks: ReadonlySet<string>;
+  cardIds: ReadonlySet<string>;
+  categories: ReadonlySet<string>;
+  tags: ReadonlySet<string>;
+  order: string;
+};
+
+function toggleFilter(selected: ReadonlySet<string>, value: string) {
+  const next = new Set(selected);
+  if (!value) next.clear();
+  else if (next.has(value)) next.delete(value);
+  else next.add(value);
+  return next;
 }
 
 function TransactionLedger({ period, search, setSearch, tagFilter }: {
@@ -103,16 +124,16 @@ function TransactionLedger({ period, search, setSearch, tagFilter }: {
   const bankOptions = [...new Set([...accounts, ...archivedAccounts, ...allCards, ...investments].map(source => source.bank))]
     .sort((a, b) => a.localeCompare(b, "pt-BR")).map(bank => ({ value: bank, label: bank }));
   const banks = optionValues(params, "banco", bankOptions);
-  const cardOptions = allCards.filter(card => !banks.size || banks.has(card.bank))
-    .map(card => ({ value: card.id, label: cardLabel(card) }));
-  const cardIds = optionValues(params, "cartao", cardOptions);
+  const cardsForBanks = (selection: ReadonlySet<string>) => allCards.filter(card => !selection.size || selection.has(card.bank));
+  const cardIds = optionValues(params, "cartao", cardsForBanks(banks).map(card => ({ value: card.id })));
+  const committed = { types, banks, cardIds, categories, tags: tagFilter.selected, order };
   const tagNames = new Map(tagFilter.tags.map(tag => [tag.id, tag.name]));
 
   function transactionTagNames(transaction: Transaction) {
     return transaction.tagIds?.map(id => tagNames.get(id)) ?? [];
   }
 
-  const matches = reportedTransactions.flatMap(transaction => {
+  const candidates = reportedTransactions.flatMap(transaction => {
     const annotation = annotations[transaction.id];
     const origin = transactionInstitution(transaction);
     const receivable = receivableCredits.get(transaction.id);
@@ -122,34 +143,101 @@ function TransactionLedger({ period, search, setSearch, tagFilter }: {
       receivable?.surplusCents ? `Excedente: ${formatMoney(receivable.surplusCents)}` : undefined,
     ];
     const tags = [...new Set([...(transaction.tags ?? []), ...(annotation?.tags ?? [])])];
-    const matchesType = !types.size || (types.has("refund") && appliedCents > 0)
-      || (types.has(transaction.kind) && (!appliedCents || appliedCents < transaction.amountCents));
     if (!period.includes(transaction.date)
-      || !matchesTransactionTags(transaction, tagFilter.selected)
-      || !matchesType
-      || (categories.size > 0 && !categories.has(transactionCategoryKey(transaction)))
-      || (banks.size > 0 && (!origin || !banks.has(origin.bank)))
-      || (cardIds.size > 0 && (!transaction.cardId || !cardIds.has(transaction.cardId)))
       || !matchesSearch(search, transaction.name, transactionCategory(transaction), origin?.label, annotation?.classification, ...labels, ...tags, ...transactionTagNames(transaction))) return [];
-    return [{ transaction, annotation: labels.filter(Boolean).join(" · "), classification: annotation?.classification, tags }];
+    return [{ transaction, appliedCents, bank: origin?.bank, annotation: labels.filter(Boolean).join(" · "), classification: annotation?.classification, tags }];
   });
-  const rows = orderedTransactions(matches, order);
+
+  function matchingRows(filters: LedgerFilters) {
+    return candidates.filter(({ transaction, appliedCents, bank }) => {
+      const matchesType = !filters.types.size || (filters.types.has("refund") && appliedCents > 0)
+        || (filters.types.has(transaction.kind) && (!appliedCents || appliedCents < transaction.amountCents));
+      return matchesType && matchesTransactionTags(transaction, filters.tags)
+        && (!filters.categories.size || filters.categories.has(transactionCategoryKey(transaction)))
+        && (!filters.banks.size || !!bank && filters.banks.has(bank))
+        && (!filters.cardIds.size || !!transaction.cardId && filters.cardIds.has(transaction.cardId));
+    });
+  }
+
+  function applyFilters(filters: LedgerFilters) {
+    update({
+      tipo: [...filters.types], banco: [...filters.banks], cartao: [...filters.cardIds], categoria: [...filters.categories],
+      etiquetas: [...filters.tags].join(",") || undefined, ordem: filters.order === "recent" ? undefined : filters.order,
+    });
+  }
+
+  function applyFilterChanges(filters: LedgerFilters) {
+    const changes: ReportQueryValues = {};
+    if (filters.types !== committed.types) changes.tipo = [...filters.types];
+    if (filters.banks !== committed.banks) changes.banco = [...filters.banks];
+    if (filters.cardIds !== committed.cardIds) changes.cartao = [...filters.cardIds];
+    if (filters.categories !== committed.categories) changes.categoria = [...filters.categories];
+    if (filters.tags !== committed.tags) changes.etiquetas = [...filters.tags].join(",") || undefined;
+    if (filters.order !== committed.order) changes.ordem = filters.order === "recent" ? undefined : filters.order;
+    update(changes);
+  }
+
+  function toggleCommittedFilter(field: "banks" | "cardIds", value: string) {
+    const current = new URLSearchParams(window.location.search);
+    const currentBanks = optionValues(current, "banco", bankOptions);
+    const currentCards = optionValues(current, "cartao", cardsForBanks(currentBanks).map(card => ({ value: card.id })));
+    if (field === "banks") {
+      const nextBanks = toggleFilter(currentBanks, value);
+      const compatibleCards = cardsForBanks(nextBanks).filter(card => currentCards.has(card.id)).map(card => card.id);
+      update({ banco: [...nextBanks], cartao: compatibleCards });
+    } else {
+      update({ cartao: [...toggleFilter(currentCards, value)] });
+    }
+  }
+
+  function primaryFilters(filters: LedgerFilters, change: (next: LedgerFilters) => void,
+    toggle: (field: "banks" | "cardIds", value: string) => void, labeled = false) {
+    const cardOptions = cardsForBanks(filters.banks).map(card => ({ value: card.id, label: cardLabel(card) }));
+    return <>
+      <ReportMultiSelect label="Tipo" placeholder={labeled ? "Todos" : "Todos os tipos"} clearLabel="Todos os tipos" selectionLabel="Tipos" labeled={labeled}
+        selected={filters.types} options={typeOptions} onChange={values => change({ ...filters, types: new Set(values) })} />
+      <ReportMultiSelect label="Banco" placeholder={labeled ? "Todos" : "Todos os bancos"} clearLabel="Todos os bancos" selectionLabel="Bancos" labeled={labeled}
+        selected={filters.banks} options={bankOptions} onToggle={value => toggle("banks", value)} onChange={values => {
+          const nextBanks = new Set(values);
+          change({ ...filters, banks: nextBanks, cardIds: new Set(cardsForBanks(nextBanks).filter(card => filters.cardIds.has(card.id)).map(card => card.id)) });
+        }} />
+      <ReportMultiSelect label="Cartão" placeholder={cardOptions.length ? labeled ? "Todos" : "Todos os cartões" : "Sem cartões"} clearLabel="Todos os cartões"
+        selectionLabel="Cartões" selected={filters.cardIds} options={cardOptions} labeled={labeled}
+        onToggle={value => toggle("cardIds", value)}
+        onChange={values => change({ ...filters, cardIds: new Set(values) })} />
+    </>;
+  }
+
+  function secondaryFilters(filters: LedgerFilters, change: (next: LedgerFilters) => void, compact = false) {
+    return <>
+      <ReportMultiSelect label="Categoria" placeholder={compact ? "Todas" : "Todas as categorias"} clearLabel="Todas as categorias" selectionLabel="Categorias"
+        selected={filters.categories} options={ledgerCategoryOptions} onChange={values => change({ ...filters, categories: new Set(values) })} labeled />
+      <ReportSelect label="Ordenar por" value={filters.order} options={orderOptions} onChange={value => change({ ...filters, order: value })} />
+    </>;
+  }
+
+  const rows = orderedTransactions(matchingRows(committed), order);
   const totals = transactionTotals(rows.map(row => row.transaction));
 
   return (
     <div className={styles.ledger}>
       <div className={`report-filters ${styles.primaryFilters}`}>
         <SearchField value={search} onChange={setSearch} compact />
-        <ReportMultiSelect label="Tipo" placeholder="Todos os tipos" selectionLabel="Tipos"
-          selected={types} options={typeOptions} onChange={values => update({ tipo: values })} />
-        <ReportMultiSelect label="Banco" placeholder="Todos os bancos" selectionLabel="Bancos"
-          selected={banks} options={bankOptions} onChange={values => update({
-            banco: values,
-            cartao: allCards.filter(card => cardIds.has(card.id) && (!values.length || values.includes(card.bank))).map(card => card.id),
-          })} />
-        <ReportMultiSelect label="Cartão" placeholder={cardOptions.length ? "Todos os cartões" : "Sem cartões"}
-          selectionLabel="Cartões" selected={cardIds} options={cardOptions} onChange={values => update({ cartao: values })} />
+        {primaryFilters(committed, applyFilterChanges, toggleCommittedFilter)}
       </div>
+      <LedgerFilterPanel committed={committed} count={filters => matchingRows(filters).length} apply={applyFilters}>
+        {(draft, change, updateDraft) => <>
+          {primaryFilters(draft, change, (field, value) => updateDraft(current => {
+            if (field === "banks") {
+              const nextBanks = toggleFilter(current.banks, value);
+              return { ...current, banks: nextBanks, cardIds: new Set(cardsForBanks(nextBanks).filter(card => current.cardIds.has(card.id)).map(card => card.id)) };
+            }
+            return { ...current, cardIds: toggleFilter(current.cardIds, value) };
+          }), true)}
+          {secondaryFilters(draft, change, true)}
+          <TagFilter tags={tagFilter.tags} selected={draft.tags} labeled onChange={values => change({ ...draft, tags: new Set(values) })} />
+        </>}
+      </LedgerFilterPanel>
       <section id="historico-lancamentos" aria-labelledby="historico-lancamentos-title">
         <ReportMetrics items={[
           { label: "Entradas", value: <span className={styles.incoming}>{formatMoney(totals.incomingCents)}</span> },
@@ -164,13 +252,12 @@ function TransactionLedger({ period, search, setSearch, tagFilter }: {
           <details className={styles.secondaryFilters} open={Boolean(categories.size || order !== "recent") || undefined}>
             <summary>Mais filtros</summary>
             <div className="report-filters">
-              <ReportMultiSelect label="Categoria" placeholder="Todas as categorias" selectionLabel="Categorias"
-                selected={categories} options={ledgerCategoryOptions} onChange={values => update({ categoria: values })} labeled />
-              <ReportSelect label="Ordenar por" value={order} options={orderOptions} onChange={value => update({ ordem: value })} />
+              {secondaryFilters(committed, applyFilterChanges)}
             </div>
           </details>
           <TransactionTable
             label="Lançamentos filtrados"
+            list
             rows={rows}
             balanceScope="consolidated"
             getHref={id => href({ lancamento: id })}
@@ -181,6 +268,59 @@ function TransactionLedger({ period, search, setSearch, tagFilter }: {
       </section>
     </div>
   );
+}
+
+function LedgerFilterPanel({ committed, count, apply, children }: {
+  committed: LedgerFilters;
+  count: (filters: LedgerFilters) => number;
+  apply: (filters: LedgerFilters) => void;
+  children: (draft: LedgerFilters, change: (next: LedgerFilters) => void,
+    updateDraft: (update: (current: LedgerFilters) => LedgerFilters) => void) => ReactNode;
+}) {
+  const [draft, setDraft] = useState<LedgerFilters>();
+  const ready = useControlReady();
+  const panelId = useId();
+  const summary = useRef<HTMLButtonElement>(null);
+  const active = committed.types.size + committed.banks.size + committed.cardIds.size + committed.categories.size + committed.tags.size
+    + Number(committed.order !== "recent");
+  const resultCount = draft ? count(draft) : 0;
+
+  function close() {
+    setDraft(undefined);
+    summary.current?.focus();
+  }
+
+  function changeDraft(next: LedgerFilters) {
+    setDraft(current => {
+      if (!current || !draft) return current;
+      return {
+        types: next.types !== draft.types ? next.types : current.types,
+        banks: next.banks !== draft.banks ? next.banks : current.banks,
+        cardIds: next.cardIds !== draft.cardIds ? next.cardIds : current.cardIds,
+        categories: next.categories !== draft.categories ? next.categories : current.categories,
+        tags: next.tags !== draft.tags ? next.tags : current.tags,
+        order: next.order !== draft.order ? next.order : current.order,
+      };
+    });
+  }
+
+  return <Accordion className={styles.mobileFilters} disableGutters elevation={0} disabled={!ready} expanded={!!draft}
+    onChange={(_, expanded) => setDraft(expanded ? committed : undefined)} slotProps={{ transition: { unmountOnExit: true } }}>
+    <AccordionSummary component="button" ref={summary} id={`${panelId}-summary`} aria-controls={panelId}
+      expandIcon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>}>
+      Filtros{active > 0 && ` (${active})`}
+    </AccordionSummary>
+    {draft && <>
+      <AccordionDetails className={styles.mobileFilterFields}>{children(draft, changeDraft,
+        update => setDraft(current => current ? update(current) : current))}</AccordionDetails>
+      <p className={styles.previewCount} role="status">{resultCount.toLocaleString("pt-BR")} {resultCount === 1 ? "lançamento" : "lançamentos"} com estes filtros</p>
+      <AccordionActions className={styles.mobileFilterActions} disableSpacing>
+        <Button color="secondary" onClick={() => setDraft({ types: new Set(), banks: new Set(), cardIds: new Set(), categories: new Set(), tags: new Set(), order: "recent" })}>Limpar</Button>
+        <Button color="secondary" onClick={close}>Fechar</Button>
+        <Button color="secondary" variant="contained" onClick={() => { apply(draft); close(); }}>Aplicar filtros</Button>
+      </AccordionActions>
+    </>}
+  </Accordion>;
 }
 
 function TransactionDetail({ transaction }: { transaction: Transaction }) {

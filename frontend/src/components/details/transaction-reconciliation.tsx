@@ -1,5 +1,7 @@
 "use client";
 
+import Button from "@mui/material/Button";
+
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ReconciliationCandidate } from "../../data/financial-data";
@@ -44,9 +46,9 @@ export function TransactionReconciliation({ transaction }: { transaction: Transa
           <>
             {counterpart && <Counterpart entry={counterpart} source={transactionSource(counterpart)} />}
             {!transaction.counterpartId && <p className="report-muted">Incluída no saldo da conta.</p>}
-            <button className="report-button" type="button" disabled={pending} onClick={() => save({
+            <Button variant="outlined" className="report-button" type="button" disabled={pending} onClick={() => save({
               entryId: transaction.id, counterpartId: transaction.counterpartId ?? null,
-            }, true)}>Desfazer confirmação</button>
+            }, true)}>Desfazer confirmação</Button>
           </>
         ) : (
           // biome-ignore lint/a11y/noRedundantRoles: Safari can omit the list role when markers are hidden.
@@ -56,9 +58,9 @@ export function TransactionReconciliation({ transaction }: { transaction: Transa
                 {other ? <Counterpart entry={other} source={transactionSource(other)} /> : (
                   <p className="report-muted">Confirme se esta movimentação faz parte da aplicação automática já incluída no saldo da conta.</p>
                 )}
-                <button className="report-button" type="button" disabled={pending} onClick={() => save(candidate)}>
+                <Button variant="outlined" className="report-button" type="button" disabled={pending} onClick={() => save(candidate)}>
                   {other ? "Confirmar transferência interna" : "Confirmar movimentação já incluída no saldo"}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

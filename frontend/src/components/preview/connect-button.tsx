@@ -1,5 +1,7 @@
 "use client";
 
+import Button from "@mui/material/Button";
+
 import Script from "next/script";
 import { useState } from "react";
 import { useSessionViewKey } from "../layout/session-view-provider";
@@ -85,15 +87,15 @@ export function ConnectButton() {
         onReady={() => setReady(true)}
         onError={() => setMessage("Não foi possível carregar o Meu Pluggy. Recarregue a página para tentar novamente.")}
       />
-      <p className="report-muted">Entre no Meu Pluggy para autorizar o Balsave a consultar os bancos que você já conectou.</p>
+      <p className="report-muted">Entre no Meu Pluggy para autorizar o SalValor a consultar os bancos que você já conectou.</p>
       <div className="report-filters">
-        <button type="button" className="report-button" disabled={!ready || opening || pending > 0} onClick={connect}>
+        <Button variant="outlined" type="button" className="report-button" disabled={!ready || opening || pending > 0} onClick={connect}>
           Conectar com Meu Pluggy
-        </button>
+        </Button>
         {saved && pending === 0 && (
-          <button type="button" className="report-button" onClick={() => window.location.assign("/")}>
+          <Button variant="outlined" type="button" className="report-button" onClick={() => window.location.assign("/")}>
             Ver dados no painel
-          </button>
+          </Button>
         )}
       </div>
       {message && <p className="report-muted" role="status">{message}</p>}

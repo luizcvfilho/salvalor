@@ -1,5 +1,28 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ serviceWorkers: "block" });
+
+test("keeps form controls readable and separated on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/simulador");
+  const select = page.getByLabel("Origem do caixa inicial");
+  const size = await select.evaluate(element => {
+    const style = getComputedStyle(element);
+    return { height: element.getBoundingClientRect().height, lineHeight: Number.parseFloat(style.lineHeight),
+      padding: Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom) };
+  });
+  expect(size.height).toBeGreaterThanOrEqual(size.lineHeight + size.padding - 1);
+
+  await page.goto("/orcamentos");
+  const input = await page.getByLabel("Mês", { exact: true }).boundingBox();
+  const button = await page.getByRole("button", { name: "Novo orçamento" }).boundingBox();
+  expect(input).not.toBeNull();
+  expect(button).not.toBeNull();
+  if (input && button && input.y < button.y + button.height && button.y < input.y + input.height) {
+    expect(input.x + input.width).toBeLessThanOrEqual(button.x);
+  }
+});
+
 test("submits the selected cash balance and an automatic or edited annual yield", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/simulador/calcular", route => route.fulfill({

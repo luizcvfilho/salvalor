@@ -44,7 +44,7 @@ export function orderedTransactions(rows: TransactionRow[], order = "recent") {
   });
 }
 
-export function TransactionTable({ label, rows, getHref, showPaymentMethod = false, renderCategory, renderTags, balanceScope, amountHeading, compactDates = false, empty = "Nenhum lançamento para os filtros selecionados." }: {
+export function TransactionTable({ label, rows, getHref, showPaymentMethod = false, renderCategory, renderTags, balanceScope, amountHeading, compactDates = false, list = false, empty = "Nenhum lançamento para os filtros selecionados." }: {
   label: string;
   rows: TransactionRow[];
   getHref: (id: string) => string;
@@ -55,13 +55,14 @@ export function TransactionTable({ label, rows, getHref, showPaymentMethod = fal
   amountHeading?: string;
   empty?: string;
   compactDates?: boolean;
+  list?: boolean;
 }) {
   const { transactionInstitution, live, tags: personalTags } = useFinancialReports();
   if (rows.length === 0) return <p className={styles.empty}>{empty}</p>;
   const tagNames = new Map(personalTags.map(tag => [tag.id, tag.name]));
 
   return (
-    <table className={styles.table} role="table" aria-label={label} data-rail={balanceScope === "consolidated" || undefined}>
+    <table className={styles.table} role="table" aria-label={label} data-rail={balanceScope === "consolidated" || undefined} data-list={list || undefined}>
       <thead role="rowgroup">
         <tr role="row">
           <th role="columnheader" scope="col" className={styles.description}>Lançamento</th>
@@ -102,7 +103,7 @@ export function TransactionTable({ label, rows, getHref, showPaymentMethod = fal
                         {compactDates ? date.slice(0, 5) : date}
                       </time>
                       {origin && <span className={styles.compactOrigin}>
-                        {" · "}{origin.bank}{origin.cardEnding && ` •••• ${origin.cardEnding}`}
+                        {" · "}{origin.bank}{list ? ` · ${origin.detail}` : origin.cardEnding && ` •••• ${origin.cardEnding}`}
                       </span>}
                     </div>
                     {installment && <span>

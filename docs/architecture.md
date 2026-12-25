@@ -4,13 +4,15 @@
 
 | Component | Implementation |
 | --- | --- |
-| Web | Next.js App Router, React, TypeScript, Material UI, and Tailwind CSS provide a responsive interface. Shared assets carry the Balsave theme and brand. Better Auth runs in Next.js Server Actions. |
+| Web | Next.js App Router, React, TypeScript, Material UI, and Tailwind CSS provide a responsive interface. Shared assets carry the SalValor theme and brand. Better Auth runs in Next.js Server Actions. |
 | API | FastAPI serves health and readiness checks, checks session ownership, and handles the manual ledger, Pluggy snapshots and owner preferences. Next.js accesses private APIs through server-side requests. |
 | Proxy | Caddy publishes the single host port, bound to `127.0.0.1:8080` by default. It serves Next.js, proxies `/api` and `/api/*` to FastAPI, and blocks browser requests to `/_internal/*`. It overwrites the client-IP header used by the authentication limiter using its trusted-proxy configuration. |
 | Database | PostgreSQL runs on a dedicated internal Compose network with the migration job, Next.js, and FastAPI. Its port is available inside that network. The named `postgres_data` volume persists across container recreation and `make down`. |
 | Migrations | Compose waits for PostgreSQL to accept the application role's credentials before running the one-shot Alembic job. Next.js and FastAPI start after the job succeeds. Alembic runs as `postgres`. FastAPI connects as `balsave_app`, a restricted login with per-table grants and no schema ownership or schema creation privilege. Caddy starts after Next.js and FastAPI pass their health checks. |
 
 In demo mode, Next.js supplies the checked-in fixture independently of PostgreSQL. Receipt annotations use browser-local storage only for those fixtures.
+
+The shared application shell shows a sidebar with nested links on desktop and a bottom navigation bar on small screens. The SalValor wordmark appears in the sidebar, and the SV monogram serves the compact header and PWA icons. The dashboard and statement show transactions in a list while keeping their category and detail links. The rebrand retains existing routes, storage keys, and authentication configuration.
 
 ## Financial control milestone
 

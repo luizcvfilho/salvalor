@@ -9,23 +9,25 @@ export function useTagFilter(params: URLSearchParams) {
   return { tags: live ? tags : [], selected, query: [...selected].join(",") || undefined };
 }
 
-export function TagFilter({ tags, selected, update }: {
+export function TagFilter({ tags, selected, onChange, labeled }: {
   tags: readonly TransactionTag[];
   selected: ReadonlySet<string>;
-  update: (values: Record<string, string | undefined>) => void;
+  onChange: (values: string[]) => void;
+  labeled?: boolean;
 }) {
   if (tags.length === 0) return null;
 
   return (
     <ReportMultiSelect
       label="Filtrar por etiquetas"
-      placeholder="Todas as etiquetas"
+      placeholder={labeled ? "Todas" : "Todas as etiquetas"}
       selectionLabel="Etiquetas"
       clearLabel="Limpar etiquetas"
       description="Mostra lançamentos com pelo menos uma das etiquetas selecionadas."
+      labeled={labeled}
       options={tags.map(tag => ({ value: tag.id, label: tag.name }))}
       selected={selected}
-      onChange={values => update({ etiquetas: values.join(",") || undefined })}
+      onChange={onChange}
     />
   );
 }

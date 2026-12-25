@@ -1,11 +1,17 @@
 "use client";
 
+import { ReportField, ReportInput } from "../../components/details/report-input";
+
+import Button from "@mui/material/Button";
+
+import { SectionNavigation } from "../../components/details/section-navigation";
+import { NativeSelectField } from "../../components/details/native-select-field";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BreakdownList } from "../../components/cards/breakdown-list";
 import { SectionCard } from "../../components/cards/section-card";
 import { LineChart } from "../../components/charts/line-chart";
-import { ReportLayout, ReportNavigation } from "../../components/details/report-layout";
+import { ReportLayout } from "../../components/details/report-layout";
 import { ReportMetrics } from "../../components/details/report-metrics";
 import { InvestmentDetail } from "../../components/details/investment-detail";
 import { removeInvestmentAsset, saveInvestmentAsset, saveInvestmentMovement, saveInvestmentValuation } from "../../components/preview/investment-actions";
@@ -83,11 +89,8 @@ export function InvestmentsPage({ assets, unavailable, performance, performanceU
   const categories = [...new Set(all.map(item => item.category))].map(category => ({ category,
     value: all.filter(item => item.category === category).reduce((sum, item) => sum + (item.value ?? 0), 0) }));
   return <ReportLayout title="Investimentos" description="Acompanhe seus ativos manuais e do Open Finance." dashboardMonth={null}
-    controls={manualLedgerAvailable && <button className={`report-button ${styles.primary}`} type="button" onClick={() => setDialog({ type: "asset" })}>Adicionar investimento</button>}>
-    <ReportNavigation label="Detalhes de contas" options={[
-      { label: "Contas", href: "/contas", active: false }, { label: "Investimentos", href: "/investimentos", active: true },
-      { label: "Cartões", href: "/cartoes", active: false }, { label: "Conexões", href: "/conexoes", active: false },
-    ]} />
+    controls={manualLedgerAvailable && <Button variant="outlined" className={`report-button ${styles.primary}`} type="button" onClick={() => setDialog({ type: "asset" })}>Adicionar investimento</Button>}>
+    <SectionNavigation section="contas" label="Detalhes de contas" />
     {unavailable && <p className="report-muted" role="alert">Não foi possível carregar os investimentos manuais. Atualize a página.</p>}
     <SectionCard id="carteira" title="Carteira" description="Valores de referência podem estar desatualizados ou incluir estimativas.">
       <ReportMetrics items={[{ label: "Valor acompanhado", value: complete ? formatMoney(total) : "Indisponível" }]} />
@@ -100,13 +103,11 @@ export function InvestmentsPage({ assets, unavailable, performance, performanceU
       {performanceUnavailable && <p className="report-muted" role="alert">Não foi possível carregar a rentabilidade. Atualize a página.</p>}
       {!performance && !performanceUnavailable && <p className="report-muted">Entre na sua conta para acompanhar a rentabilidade.</p>}
       {performance && <>
-        <label className="report-field">Investimentos no cálculo
-          <select value={performanceScope} onChange={event => setPerformanceScope(event.target.value as PerformanceScope)}>
+        <NativeSelectField label="Investimentos no cálculo" value={performanceScope} onChange={event => setPerformanceScope(event.target.value as PerformanceScope)}>
             <option value="all">Todos: manuais e Open Finance</option>
             <option value="manual">Somente manuais</option>
             <option value="provider">Somente Open Finance</option>
-          </select>
-        </label>
+          </NativeSelectField>
         {selectedPerformance ? <PerformanceDetails performance={selectedPerformance} scope={performanceScope} /> : <p className="report-muted">Não foi possível carregar os dados para este filtro.</p>}
       </>}
     </SectionCard>
@@ -114,10 +115,10 @@ export function InvestmentsPage({ assets, unavailable, performance, performanceU
       <ReportMetrics items={[{ label: "Valor de referência", value: formatAvailableMoney(asset.balanceCents) }, { label: "Quantidade", value: asset.quantity.replace(".", ",") }]} />
       <p className="report-muted">{asset.priceOn ? `Preço de ${formatNumericDate(asset.priceOn)}${asset.estimated ? " · estimativa" : " · valor observado"}${asset.stale ? " · desatualizado" : ""}` : "Preço de referência indisponível."}</p>
       <div className="report-filters">
-        <button type="button" className="report-button" onClick={() => setDialog({ type: "asset", asset })}>Editar ativo</button>
-        <button type="button" className="report-button" onClick={() => setDialog({ type: "movement", asset })}>Registrar movimentação</button>
-        <button type="button" className="report-button" onClick={() => setDialog({ type: "valuation", asset })}>Registrar preço</button>
-        <button type="button" className={`report-button ${styles.danger}`} onClick={() => setDialog({ type: "remove", asset })}>Remover ativo</button>
+        <Button variant="outlined" type="button" className="report-button" onClick={() => setDialog({ type: "asset", asset })}>Editar ativo</Button>
+        <Button variant="outlined" type="button" className="report-button" onClick={() => setDialog({ type: "movement", asset })}>Registrar movimentação</Button>
+        <Button variant="outlined" type="button" className="report-button" onClick={() => setDialog({ type: "valuation", asset })}>Registrar preço</Button>
+        <Button variant="outlined" type="button" className={`report-button ${styles.danger}`} onClick={() => setDialog({ type: "remove", asset })}>Remover ativo</Button>
       </div>
       {asset.movements.length > 0 && <><h3>Movimentações</h3><BreakdownList rows={asset.movements.map(movement => ({ key: movement.id,
         label: <button type="button" className="report-link report-action" onClick={() => setDialog({ type: "movement", asset, movement })}>{movement.kind === "contribution" ? "Aporte" : "Resgate"} · {formatNumericDate(movement.occurredOn)} · {movement.quantity.replace(".", ",")} unidades</button>, value: formatMoney(movement.amountCents) }))} /></>}
@@ -147,20 +148,20 @@ function InvestmentForm({ dialog, onClose }: { dialog: Exclude<Dialog, { type: "
     {dialog.type !== "asset" && <input type="hidden" name="assetId" value={dialog.asset.id} />}
     <div className={styles.fields}>
       {dialog.type === "asset" && <>
-        <label className="report-field">Nome do ativo<input name="name" required maxLength={100} defaultValue={dialog.asset?.name} /></label>
-        <label className="report-field">Categoria<input name="category" required maxLength={80} defaultValue={dialog.asset?.category} /></label>
+        <ReportField className="report-field">Nome do ativo<ReportInput name="name" required maxLength={100} defaultValue={dialog.asset?.name} /></ReportField>
+        <ReportField className="report-field">Categoria<ReportInput name="category" required maxLength={80} defaultValue={dialog.asset?.category} /></ReportField>
       </>}
       {dialog.type === "movement" && <>
-        <label className="report-field">Tipo<select name="kind" defaultValue={dialog.movement?.kind ?? "contribution"}><option value="contribution">Aporte</option><option value="redemption">Resgate</option></select></label>
-        <label className="report-field">Quantidade<input name="quantity" inputMode="decimal" required defaultValue={dialog.movement?.quantity.replace(".", ",")} /></label>
-        <label className="report-field">Valor total (R$)<input name="amount" inputMode="decimal" required defaultValue={decimalInput(dialog.movement?.amountCents)} /></label>
-        <label className="report-field">Data<input name="occurredOn" type="date" max={asOf} required defaultValue={dialog.movement?.occurredOn ?? asOf} /></label>
-        <label className={`report-field ${styles.full}`}>Conta manual vinculada (opcional)<select name="accountId" defaultValue={dialog.movement?.accountId ?? ""}><option value="">Sem conta vinculada</option>{accounts.filter(account => account.manual).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+        <NativeSelectField label="Tipo" name="kind" defaultValue={dialog.movement?.kind ?? "contribution"}><option value="contribution">Aporte</option><option value="redemption">Resgate</option></NativeSelectField>
+        <ReportField className="report-field">Quantidade<ReportInput name="quantity" inputMode="decimal" required defaultValue={dialog.movement?.quantity.replace(".", ",")} /></ReportField>
+        <ReportField className="report-field">Valor total (R$)<ReportInput name="amount" inputMode="decimal" required defaultValue={decimalInput(dialog.movement?.amountCents)} /></ReportField>
+        <ReportField className="report-field">Data<ReportInput name="occurredOn" type="date" max={asOf} required defaultValue={dialog.movement?.occurredOn ?? asOf} /></ReportField>
+        <NativeSelectField label="Conta manual vinculada (opcional)" className={`report-field ${styles.full}`} name="accountId" defaultValue={dialog.movement?.accountId ?? ""}><option value="">Sem conta vinculada</option>{accounts.filter(account => account.manual).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</NativeSelectField>
       </>}
       {dialog.type === "valuation" && <>
-        <label className="report-field">Preço por unidade (R$)<input name="price" inputMode="decimal" required defaultValue={dialog.valuation?.price.replace(".", ",")} /></label>
-        <label className="report-field">Data do preço<input name="pricedOn" type="date" max={asOf} required defaultValue={dialog.valuation?.pricedOn ?? asOf} /></label>
-        <label className="report-field">Tipo de valor<select name="estimated" defaultValue={String(dialog.valuation?.estimated ?? false)}><option value="false">Observado</option><option value="true">Estimativa</option></select></label>
+        <ReportField className="report-field">Preço por unidade (R$)<ReportInput name="price" inputMode="decimal" required defaultValue={dialog.valuation?.price.replace(".", ",")} /></ReportField>
+        <ReportField className="report-field">Data do preço<ReportInput name="pricedOn" type="date" max={asOf} required defaultValue={dialog.valuation?.pricedOn ?? asOf} /></ReportField>
+        <NativeSelectField label="Tipo de valor" name="estimated" defaultValue={String(dialog.valuation?.estimated ?? false)}><option value="false">Observado</option><option value="true">Estimativa</option></NativeSelectField>
       </>}
     </div>
   </ManualDialog>;

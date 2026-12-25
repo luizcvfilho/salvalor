@@ -64,6 +64,8 @@ let failedInvestmentTesting;
 let netWorthTesting;
 let netWorthDecision;
 let netWorthDebt;
+let goalsTesting;
+let goalAllocation;
 
 async function reset() {
   const connection = await pool.connect();
@@ -111,6 +113,8 @@ async function reset() {
   netWorthTesting = false;
   netWorthDecision = "unknown";
   netWorthDebt = null;
+  goalsTesting = false;
+  goalAllocation = 0;
 }
 await reset();
 
@@ -208,6 +212,7 @@ createServer(async (request, response) => {
     if (body.missingProviderPerformance !== undefined) missingProviderPerformance = body.missingProviderPerformance;
     if (body.failedInvestmentTesting !== undefined) failedInvestmentTesting = body.failedInvestmentTesting;
     if (body.netWorthTesting !== undefined) netWorthTesting = body.netWorthTesting;
+    if (body.goalsTesting !== undefined) goalsTesting = body.goalsTesting;
     return respond(response, 200, { saved: true });
   }
   if (request.headers["x-balsave-internal"] !== internalSecret) return respond(response, 403, { detail: "Internal access required" });
@@ -233,6 +238,22 @@ createServer(async (request, response) => {
   }
   if (path === "snapshot" && request.method === "GET") {
     return snapshotUnavailable ? respond(response, 503, { detail: "Provider unavailable" }) : respond(response, 200, snapshot());
+  }
+  if (goalsTesting && path === "goals" && request.method === "GET") {
+    return respond(response, 200, {
+      asOf: "2026-11-20",
+      goals: [{ id: "goal-test", name: "Viagem", targetCents: 100000, targetDate: null, emergency: false,
+        fundedCents: goalAllocation, remainingCents: 100000 - goalAllocation, allocations: goalAllocation
+          ? [{ resourceId: "manual-account:test", amountCents: goalAllocation, liquidityDays: 0, available: true }] : [] }],
+      resources: [{ id: "manual-account:test", name: "Conta de teste", amountCents: 150000, valuedOn: "2026-11-20",
+        stale: false, allocatedCents: goalAllocation, overallocated: false, source: "manual", eligible: true,
+        excluded: false, referenceName: null, referenceType: null, overlapPending: false }],
+      summary: { totalCents: 150000, availableCents: 150000 - goalAllocation, stale: false, incomplete: false },
+    });
+  }
+  if (goalsTesting && path === "goals/allocation" && request.method === "POST") {
+    goalAllocation = body.amountCents;
+    return respond(response, 200, { saved: true });
   }
   if (netWorthTesting && path?.startsWith("net-worth?asOf=") && request.method === "GET") {
     const manualId = "manual-account:10000000-0000-0000-0000-000000000004";

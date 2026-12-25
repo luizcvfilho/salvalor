@@ -1,5 +1,9 @@
 "use client";
 
+import { ReportField, ReportInput } from "../../components/details/report-input";
+
+import Button from "@mui/material/Button";
+
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { registerAccount, signIn } from "./access-actions";
@@ -13,14 +17,14 @@ export function AccessForm({ registering }: { registering: boolean }) {
   return (
     <form action={submit} className={styles.form}>
       {registering && (
-        <label className="report-field">
+        <ReportField className="report-field">
           <span>Nome</span>
-          <input name="name" autoComplete="name" maxLength={120} required />
-        </label>
+          <ReportInput name="name" autoComplete="name" maxLength={120} required />
+        </ReportField>
       )}
-      <label className="report-field">
+      <ReportField className="report-field">
         <span>E-mail</span>
-        <input
+        <ReportInput
           type="email"
           name="email"
           value={email}
@@ -31,19 +35,19 @@ export function AccessForm({ registering }: { registering: boolean }) {
           maxLength={254}
           required
         />
-      </label>
-      <label className="report-field">
+      </ReportField>
+      <ReportField className="report-field">
         <span>Senha</span>
-        <input
+        <ReportInput
           type="password"
           name="password"
           autoComplete={registering ? "new-password" : "current-password"}
           required
         />
-      </label>
-      <button type="submit" className="report-button" disabled={pending}>
+      </ReportField>
+      <Button variant="outlined" type="submit" className="report-button" disabled={pending}>
         {pending ? pendingLabel : label}
-      </button>
+      </Button>
       {message && <p role="alert" className={styles.hint}>{message}</p>}
       <Link className="report-link report-action" href={registering ? "/acesso" : "/acesso?modo=cadastro"}>
         {registering ? "Já tenho conta" : "Criar conta"}

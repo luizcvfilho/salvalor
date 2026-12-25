@@ -1,6 +1,7 @@
 "use client";
 
 import Popover from "@mui/material/Popover";
+import InputBase from "@mui/material/InputBase";
 import Link from "next/link";
 import { type ReactNode, useId, useRef, useState, useTransition } from "react";
 import { useFinancialReports } from "../../data/financial-reports";
@@ -10,6 +11,7 @@ import { createCategory, saveTransactionCategory } from "../preview/category-act
 import { createTag, setTransactionTag } from "../preview/tag-actions";
 import { CategoryChip, TagChip } from "./transaction-classification";
 import styles from "./classification-selectors.module.css";
+import { useControlReady } from "./use-control-ready";
 
 type Notice = { message: string; error?: boolean };
 
@@ -50,8 +52,9 @@ function SelectorPopover({ anchor, onClose, title, entryName, field, search, onS
           <button className={styles.close} type="button" aria-label="Fechar seletor" onClick={onClose}>×</button>
         </div>
         <form onSubmit={event => { event.preventDefault(); if (!pending) onSubmit(); }}>
-          <input className={styles.search} ref={searchInput} type="search" aria-label={field} placeholder={field}
-            value={search} maxLength={80} readOnly={pending} onChange={event => onSearch(event.target.value)} />
+          <InputBase className="report-input" fullWidth inputRef={searchInput} type="search" placeholder={field}
+            value={search} readOnly={pending} onChange={event => onSearch(event.target.value)}
+            inputProps={{ "aria-label": field, maxLength: 80 }} />
         </form>
         {children}
         {notice && <p className={styles.notice} role={notice.error ? "alert" : "status"}>{notice.message}</p>}
@@ -62,6 +65,7 @@ function SelectorPopover({ anchor, onClose, title, entryName, field, search, onS
 }
 
 export function CategorySelector({ transaction }: { transaction: Expense | Extract<Transaction, { kind: "income" }> }) {
+  const ready = useControlReady();
   const { categories = [] } = useFinancialReports();
   const viewKey = useSessionViewKey();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -96,7 +100,7 @@ export function CategorySelector({ transaction }: { transaction: Expense | Extra
   }
 
   return <>
-    <button type="button" className={styles.trigger} onClick={event => { setSearch(""); setNotice(undefined); setAnchor(event.currentTarget); }}
+    <button type="button" className={styles.trigger} disabled={!ready} onClick={event => { setSearch(""); setNotice(undefined); setAnchor(event.currentTarget); }}
       aria-haspopup="dialog" aria-expanded={!!anchor} aria-label={`Alterar categoria de ${transaction.name}: ${label}`}>
       {currentKey === "uncategorized"
         ? <span className={styles.placeholder}><span aria-hidden="true">＋</span> Adicionar categoria</span>
@@ -128,6 +132,7 @@ export function CategorySelector({ transaction }: { transaction: Expense | Extra
 }
 
 export function TagSelector({ transaction }: { transaction: Transaction }) {
+  const ready = useControlReady();
   const { tags } = useFinancialReports();
   const viewKey = useSessionViewKey();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -158,7 +163,7 @@ export function TagSelector({ transaction }: { transaction: Transaction }) {
   }
 
   return <>
-    <button type="button" className={styles.trigger} onClick={event => { setSearch(""); setNotice(undefined); setAnchor(event.currentTarget); }}
+    <button type="button" className={styles.trigger} disabled={!ready} onClick={event => { setSearch(""); setNotice(undefined); setAnchor(event.currentTarget); }}
       aria-haspopup="dialog" aria-expanded={!!anchor} aria-label={selectedTags.length
         ? `Editar etiquetas de ${transaction.name}: ${selectedTags.map(tag => tag.name).join(", ")}`
         : `Adicionar etiquetas a ${transaction.name}`}>

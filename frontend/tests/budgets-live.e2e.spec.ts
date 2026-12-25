@@ -33,3 +33,41 @@ test("creates, revises and removes a monthly budget while preserving expenses", 
   await expect(page.getByText("Nenhum orçamento criado para este mês.")).toBeVisible();
   await expect(unbudgeted.getByText("Compras", { exact: true })).toBeVisible();
 });
+
+test("confirms discarding an edited budget and preserves the draft when continuing", async ({ page, request, isMobile }) => {
+  await request.post("http://127.0.0.1:8106/reset");
+  await page.goto("/acesso");
+  await page.getByLabel("E-mail").fill("browser-owner@category-e2e.example.test");
+  await page.getByLabel("Senha", { exact: true }).fill("balsave-category-browser-tests-only-password");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/orcamentos");
+  await page.getByRole("button", { name: "Novo orçamento" }).click();
+  const editor = page.getByRole("dialog", { name: "Novo orçamento" });
+  await editor.getByRole("button", { name: "Cancelar" }).click();
+  await expect(editor).toBeHidden();
+
+  await page.getByRole("button", { name: "Novo orçamento" }).click();
+  await editor.getByLabel("Categoria").selectOption({ label: "Compras" });
+  await editor.getByLabel("Limite mensal em reais").fill("100,00");
+  if (isMobile) await page.touchscreen.tap(5, 5);
+  else await page.mouse.click(5, 5);
+  const confirm = page.getByRole("dialog", { name: "Descartar alterações?" });
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeHidden();
+  await expect(editor.getByLabel("Limite mensal em reais")).toHaveValue("100,00");
+  await editor.getByRole("button", { name: "Cancelar" }).click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Continuar editando" }).click();
+  await editor.getByRole("button", { name: "Cancelar" }).click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(editor.getByLabel("Limite mensal em reais")).toHaveValue("100,00");
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Descartar alterações" }).click();
+  await expect(editor).toBeHidden();
+  await page.getByRole("button", { name: "Novo orçamento" }).click();
+  await expect(editor.getByLabel("Limite mensal em reais")).toHaveValue("");
+});

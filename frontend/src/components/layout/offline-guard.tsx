@@ -27,7 +27,7 @@ export function OfflineGuard({ children }: { children: ReactNode }) {
 
   return <>
     {offline && <main className="offline-message" role="status">
-      <h1>Não foi possível conectar ao Balsave</h1>
+      <h1>Não foi possível conectar ao SalValor</h1>
       <p>Verifique sua conexão e tente novamente para consultar ou atualizar seus dados financeiros.</p>
       <button type="button" onClick={() => window.location.reload()}>Tentar novamente</button>
     </main>}

@@ -1,5 +1,9 @@
 "use client";
 
+import { ReportField, ReportInput } from "../../components/details/report-input";
+
+import Button from "@mui/material/Button";
+
 import { useState, useTransition } from "react";
 import { SectionCard } from "../../components/cards/section-card";
 import { FinancialFooter } from "../../components/details/report-layout";
@@ -25,12 +29,12 @@ export function CategoriesPage({ categories, rules, accounts, live }: {
   return <div className="catalog-embedded">
     {!live && <p className="report-muted">Os dados fictícios são apenas para consulta. A edição está disponível ao acessar seus dados.</p>}
     <div className="catalog-tabs">
-      <button className="report-button" type="button" aria-pressed={tab === "categories"} onClick={() => { setTab("categories"); setSearch(""); }}>Categorias</button>
-      <button className="report-button" type="button" aria-pressed={tab === "rules"} onClick={() => { setTab("rules"); setSearch(""); }}>Regras</button>
+      <Button variant="outlined" className="report-button" type="button" aria-pressed={tab === "categories"} onClick={() => { setTab("categories"); setSearch(""); }}>Categorias</Button>
+      <Button variant="outlined" className="report-button" type="button" aria-pressed={tab === "rules"} onClick={() => { setTab("rules"); setSearch(""); }}>Regras</Button>
     </div>
     {tab === "categories" ? <SectionCard id="minhas-categorias" title="Categorias" description="Organize seus lançamentos por categoria. Arquivar preserva as classificações anteriores."
-      action={<button className="report-button" type="button" disabled={!live} onClick={() => setEditor({ type: "category" })}>Nova categoria</button>}>
-      <label className="report-field catalog-search"><span>Buscar categoria</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      action={<Button variant="outlined" className="report-button report-button-primary" type="button" disabled={!live} onClick={() => setEditor({ type: "category" })}>Nova categoria</Button>}>
+      <ReportField className="report-field catalog-search"><span>Buscar categoria</span><ReportInput type="search" value={search} onChange={event => setSearch(event.target.value)} /></ReportField>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari can omit list semantics when markers are hidden. */}
       {sorted.length ? <ul role="list" className="catalog-list">{sorted.map(category => <li key={category.id}>
         <button type="button" className="catalog-row" disabled={!live} onClick={() => setEditor({ type: "category", category })}>
@@ -40,8 +44,8 @@ export function CategoriesPage({ categories, rules, accounts, live }: {
         </button>
       </li>)}</ul> : <p className="report-muted">{categories.length ? "Nenhuma categoria encontrada." : "Nenhuma categoria disponível."}</p>}
     </SectionCard> : <SectionCard id="minhas-regras" title="Regras pessoais" description="Classifique compras automaticamente. Em caso de empate, a regra criada primeiro prevalece."
-      action={<button className="report-button" type="button" disabled={!live} onClick={() => setEditor({ type: "rule" })}>Nova regra</button>}>
-      <label className="report-field catalog-search"><span>Buscar regra</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      action={<Button variant="outlined" className="report-button report-button-primary" type="button" disabled={!live} onClick={() => setEditor({ type: "rule" })}>Nova regra</Button>}>
+      <ReportField className="report-field catalog-search"><span>Buscar regra</span><ReportInput type="search" value={search} onChange={event => setSearch(event.target.value)} /></ReportField>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari can omit list semantics when markers are hidden. */}
       {matchingRules.length ? <ul role="list" className="catalog-list">{matchingRules.map(rule => {
         const category = categories.find(item => item.id === rule.categoryId);
@@ -70,34 +74,34 @@ function CategoryDialog({ category, onClose }: { category?: LocalCategory; onClo
     });
   }
   if (category && confirmDelete) {
-    return <CatalogDialog title="Excluir categoria" onClose={() => { if (!pending) onClose(); }}>
+    return <CatalogDialog title="Excluir categoria" onClose={onClose} guardChanges pending={pending}>
       <p className="report-muted">“{category.name}” será excluída. As compras voltam à categoria anterior quando ela puder ser recuperada. Nos demais casos, ficam em “Sem categoria”.</p>
       <p className="report-muted">As regras que usam esta categoria serão removidas.</p>
       {notice && <p className="report-muted" role="alert">{notice.message}</p>}
       <div className="catalog-dialog-actions">
-        <button className="report-button" type="button" disabled={pending} onClick={() => { setConfirmDelete(false); setNotice(undefined); }}>Voltar</button>
-        <button className="report-button catalog-delete" type="button" disabled={pending} onClick={() => startTransition(async () => {
+        <Button variant="outlined" className="report-button" type="button" disabled={pending} onClick={() => { setConfirmDelete(false); setNotice(undefined); }}>Voltar</Button>
+        <Button variant="outlined" className="report-button catalog-delete" type="button" disabled={pending} onClick={() => startTransition(async () => {
           const result = await deleteCategory(viewKey, { categoryId: category.id });
           if (result.ok) onClose(); else setNotice({ error: true, message: result.message });
-        })}>{pending ? "Excluindo…" : "Confirmar exclusão"}</button>
+        })}>{pending ? "Excluindo…" : "Confirmar exclusão"}</Button>
       </div>
     </CatalogDialog>;
   }
-  return <CatalogDialog title={category ? "Editar categoria" : "Nova categoria"} onClose={onClose}>
-    <form className="catalog-dialog-form" action={() => save()}>
-      <label className="report-field"><span>Nome da categoria</span><input value={name} required maxLength={80} disabled={pending} onChange={event => setName(event.target.value)} /></label>
+  return <CatalogDialog title={category ? "Editar categoria" : "Nova categoria"} onClose={onClose} guardChanges pending={pending}>
+    {(requestClose, requestAction) => <form className="catalog-dialog-form" action={() => save()}>
+      <ReportField className="report-field"><span>Nome da categoria</span><ReportInput value={name} required maxLength={80} disabled={pending} onChange={event => setName(event.target.value)} /></ReportField>
       {name.trim() && <p><CategoryChip categoryKey={category?.code ?? `custom:${category?.id ?? "preview"}`} categoryId={category?.id} label={name} /></p>}
       {category && <p className="report-muted">Renomear também atualiza os relatórios anteriores. Arquivar impede novas escolhas manuais e preserva as compras anteriores.</p>}
-      <div className="catalog-dialog-actions"><button className="report-button" type="submit" disabled={pending || !name.trim() || name.trim() === category?.name}>{category ? "Salvar nome" : "Criar categoria"}</button>
-        {category && <button className="report-button" type="button" disabled={pending} onClick={() => save(!category.archived)}>{category.archived ? "Reativar" : "Arquivar"}</button>}
-        <button className="report-button" type="button" disabled={pending} onClick={onClose}>Cancelar</button>
-        {category?.code === null && <button className="report-button catalog-delete" type="button" disabled={pending} onClick={() => {
+      <div className="catalog-dialog-actions"><Button variant="outlined" className="report-button" type="submit" disabled={pending || !name.trim() || name.trim() === category?.name}>{category ? "Salvar nome" : "Criar categoria"}</Button>
+        {category && <Button variant="outlined" className="report-button" type="button" disabled={pending} onClick={() => requestAction(() => save(!category.archived))}>{category.archived ? "Reativar" : "Arquivar"}</Button>}
+        <Button variant="outlined" className="report-button" type="button" disabled={pending} onClick={requestClose}>Cancelar</Button>
+        {category?.code === null && <Button variant="outlined" className="report-button catalog-delete" type="button" disabled={pending} onClick={() => {
           setNotice(undefined);
           setConfirmDelete(true);
-        }}>Excluir categoria</button>}
+        }}>Excluir categoria</Button>}
       </div>
       {notice && <p className="report-muted" role="alert">{notice.message}</p>}
-    </form>
+    </form>}
   </CatalogDialog>;
 }
 
@@ -105,6 +109,7 @@ function RuleDialog({ rule, categories, accounts, onClose }: { rule?: CategoryRu
   const viewKey = useSessionViewKey();
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [message, setMessage] = useState("");
+  const [editorPending, setEditorPending] = useState(false);
   const [pending, startTransition] = useTransition();
   function update(remove: boolean) {
     if (!rule) return;
@@ -113,16 +118,16 @@ function RuleDialog({ rule, categories, accounts, onClose }: { rule?: CategoryRu
       if (result.ok) onClose(); else setMessage(result.message);
     });
   }
-  return <CatalogDialog title={rule ? "Editar regra" : "Nova regra"} onClose={onClose}>
-    <CategoryRuleEditor categories={categories} accounts={accounts} live initial={rule ? {
+  return <CatalogDialog title={rule ? "Editar regra" : "Nova regra"} onClose={onClose} guardChanges pending={pending || editorPending} mobileFullscreen>
+    {requestClose => <><CategoryRuleEditor categories={categories} accounts={accounts} live initial={rule ? {
       ruleId: rule.id, categoryId: rule.categoryId, description: rule.description, matchType: rule.matchType, accountId: rule.accountId,
       priority: rule.priority, applyToHistory: rule.startsOn === null, enabled: true,
-    } : undefined} onSaved={onClose} onCancel={onClose} />
+    } : undefined} onSaved={onClose} onCancel={requestClose} onPendingChange={setEditorPending} />
     {rule && <div className="catalog-dialog-actions">
-      {rule.enabled && <button className="report-button" type="button" disabled={pending} onClick={() => update(false)}>Desativar regra</button>}
-      <button className="report-button" type="button" disabled={pending} onClick={() => setConfirmRemoval(!confirmRemoval)} aria-expanded={confirmRemoval}>Remover regra</button>
+      {rule.enabled && <Button variant="outlined" className="report-button" type="button" disabled={pending || editorPending} onClick={() => update(false)}>Desativar regra</Button>}
+      <Button variant="outlined" className="report-button catalog-delete" type="button" disabled={pending || editorPending} onClick={() => setConfirmRemoval(!confirmRemoval)} aria-expanded={confirmRemoval}>Remover regra</Button>
     </div>}
-    {confirmRemoval && <div><p className="report-muted">As compras passarão a seguir as demais classificações automáticas. Suas escolhas manuais permanecem.</p><button className="report-button" type="button" disabled={pending} onClick={() => update(true)}>Confirmar remoção</button></div>}
-    {message && <p className="report-muted" role="alert">{message}</p>}
+    {confirmRemoval && <div><p className="report-muted">As compras passarão a seguir as demais classificações automáticas. Suas escolhas manuais permanecem.</p><Button variant="outlined" className="report-button catalog-delete" type="button" disabled={pending || editorPending} onClick={() => update(true)}>Confirmar remoção</Button></div>}
+    {message && <p className="report-muted" role="alert">{message}</p>}</>}
   </CatalogDialog>;
 }

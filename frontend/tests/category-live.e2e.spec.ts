@@ -17,7 +17,21 @@ async function openRuleCreator(page: Page) {
 async function signOut(page: Page) {
   const profile = page.getByRole("banner");
   await profile.getByLabel("Minha conta").click();
-  await profile.getByRole("button", { name: "Sair", exact: true }).click();
+  const button = profile.getByRole("button", { name: "Sair", exact: true });
+  const menu = profile.locator(".balsave-profile-links");
+  const before = await button.boundingBox();
+  if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
+    await button.hover();
+    expect(await button.boundingBox()).toEqual(before);
+  }
+  const container = await menu.boundingBox();
+  expect(before).not.toBeNull();
+  expect(container).not.toBeNull();
+  if (before && container) {
+    expect(before.x).toBeGreaterThanOrEqual(container.x);
+    expect(before.x + before.width).toBeLessThanOrEqual(container.x + container.width);
+  }
+  await button.click();
 }
 
 for (const testPassword of ["x", "Ab#ç💠".repeat(1024)]) {
@@ -39,22 +53,25 @@ for (const testPassword of ["x", "Ab#ç💠".repeat(1024)]) {
   });
 }
 
-test("keeps categories and bank connections available through the main sections", async ({ page }) => {
+test("keeps categories and bank connections available through the main sections", async ({ page, isMobile }) => {
   await page.goto("/");
   const header = page.getByRole("banner");
   const signIn = header.getByRole("link", { name: "Entrar", exact: true });
   await header.getByLabel("Minha conta").click();
   await expect(signIn).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Navegação principal" });
+  if (isMobile) await nav.getByText("Mais", { exact: true }).tap();
   await nav.getByRole("link", { name: "Classificações", exact: true }).click();
   await expect(page).toHaveURL(/\/classificacoes$/);
   await expect(page.getByText("Dados fictícios", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nova categoria", exact: true })).toBeDisabled();
   await expect(signIn).toHaveCount(0);
-  await page.getByRole("link", { name: "Etiquetas", exact: true }).click();
+  await page.getByRole("navigation", { name: "Catálogos de classificação" }).getByRole("link", { name: "Etiquetas", exact: true }).click();
   await expect(page).toHaveURL(/\/classificacoes\?aba=etiquetas$/);
   await expect(page.getByRole("button", { name: "Nova etiqueta", exact: true })).toBeDisabled();
+  if (isMobile) await nav.getByText("Mais", { exact: true }).tap();
   await expect(nav.getByRole("link", { name: "Classificações", exact: true })).toHaveAttribute("aria-current", "page");
+  if (isMobile) await nav.getByText("Mais", { exact: true }).tap();
   await expect(nav.getByRole("link", { name: /^(Visão geral|Início)$/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Extrato", exact: true })).toBeVisible();
 
@@ -165,6 +182,70 @@ test.describe("authenticated category management", () => {
     await page.getByLabel("Senha", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("preserves category drafts when the editor is dismissed", async ({ page }) => {
+    await page.goto("/classificacoes");
+    let editor = await openCategoryCreator(page);
+    const name = editor.getByLabel("Nome da categoria");
+    await name.fill("Rascunho temporário");
+    await name.fill("");
+    await editor.getByRole("button", { name: "Cancelar" }).click();
+    await expect(editor).toHaveCount(0);
+
+    editor = await openCategoryCreator(page);
+    await editor.getByLabel("Nome da categoria").fill("Categoria de teste");
+    await page.keyboard.press("Escape");
+    const discard = page.getByRole("dialog", { name: "Descartar alterações?" });
+    await expect(discard).toBeVisible();
+    await discard.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(editor.getByLabel("Nome da categoria")).toHaveValue("Categoria de teste");
+    await editor.getByRole("button", { name: "Criar categoria" }).click();
+    await expect(editor).toHaveCount(0);
+    await page.getByRole("button", { name: /Categoria de teste/ }).click();
+    editor = page.getByRole("dialog", { name: "Editar categoria" });
+    await editor.getByLabel("Nome da categoria").fill("Nome alterado");
+    await editor.getByRole("button", { name: "Arquivar", exact: true }).click();
+    await expect(discard.getByText(/a ação será executada/)).toBeVisible();
+    await discard.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(editor.getByLabel("Nome da categoria")).toHaveValue("Nome alterado");
+    await editor.getByRole("button", { name: "Excluir categoria" }).click();
+    await page.keyboard.press("Escape");
+    await expect(discard).toBeVisible();
+    await discard.getByRole("button", { name: "Continuar editando" }).click();
+    await page.getByRole("dialog", { name: "Excluir categoria" }).getByRole("button", { name: "Voltar" }).click();
+    await expect(editor.getByLabel("Nome da categoria")).toHaveValue("Nome alterado");
+    await editor.getByRole("button", { name: "Cancelar" }).click();
+    await discard.getByRole("button", { name: "Descartar alterações" }).click();
+    await expect(editor).toHaveCount(0);
+    const categoryRow = page.getByRole("button", { name: /Categoria de teste/ });
+    await categoryRow.click();
+    await editor.getByLabel("Nome da categoria").fill("Nome não salvo");
+    await editor.getByRole("button", { name: "Arquivar", exact: true }).click();
+    await discard.getByRole("button", { name: "Descartar e continuar" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(categoryRow).toContainText("Arquivada");
+  });
+
+  test("keeps the rule draft and presents its editor fullscreen on iPhone", async ({ page, isMobile }) => {
+    await page.goto("/classificacoes");
+    const editor = await openRuleCreator(page);
+    if (isMobile) {
+      const box = await editor.boundingBox();
+      const viewport = page.viewportSize();
+      expect(box?.width).toBe(viewport?.width);
+      expect(box?.height).toBe(viewport?.height);
+    }
+    const description = editor.getByLabel("Texto para identificar a compra");
+    await description.fill("Compra de teste");
+    await editor.getByRole("button", { name: "Cancelar" }).click();
+    const discard = page.getByRole("dialog", { name: "Descartar alterações?" });
+    await expect(discard).toBeVisible();
+    await discard.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(description).toHaveValue("Compra de teste");
+    await page.keyboard.press("Escape");
+    await discard.getByRole("button", { name: "Descartar alterações" }).click();
+    await expect(editor).toHaveCount(0);
   });
 
   test("refreshes another tab when the signed-in account changes", async ({ page, context }) => {
@@ -305,7 +386,7 @@ test.describe("authenticated category management", () => {
     await editor.getByLabel("Nova categoria da compra").selectOption({ label: "Alimentação" });
     await editor.getByRole("button", { name: "Salvar categoria", exact: true }).click();
     await expect(editor.getByText("Classificada por você · Alimentação", { exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "Balsave, visão geral", exact: true }).click();
+    await page.getByRole("link", { name: "SalValor, visão geral", exact: true }).click();
     await expect(spending.getByRole("link", { name: /^Alimentação/ })).toBeVisible();
     await expect(spending.getByRole("link", { name: /^Compras/ })).toHaveCount(0);
   });

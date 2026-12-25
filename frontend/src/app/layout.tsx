@@ -1,9 +1,8 @@
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import type { Metadata, Viewport } from "next";
-import symbol from "../../../assets/balsave-symbol.svg";
+import { Suspense } from "react";
 import "@fontsource-variable/inter/wght.css";
-import "@fontsource-variable/playfair-display/wght.css";
 import { Header } from "../components/layout/header";
 import { OfflineGuard } from "../components/layout/offline-guard";
 import { SessionViewProvider } from "../components/layout/session-view-provider";
@@ -12,28 +11,37 @@ import { authEnabled, sessionView } from "../data/session";
 import { BalsaveThemeProvider } from "../theme/theme-provider";
 import "./globals.css";
 
-export const viewport: Viewport = { viewportFit: "cover", themeColor: "#192720" };
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafbfc" },
+    { media: "(prefers-color-scheme: dark)", color: "#111827" },
+  ],
+};
 
 export const metadata: Metadata = {
-  title: "Balsave",
+  title: "SalValor",
   description: "Controle, patrimônio e evolução.",
-  appleWebApp: { capable: true, title: "Balsave", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "SalValor", statusBarStyle: "default" },
   icons: {
-    icon: [{ url: symbol.src, type: "image/svg+xml" }],
-    apple: "/icons/balsave-180.png",
+    icon: [{ url: "/icons/salvalor.svg", type: "image/svg+xml" }],
+    apple: "/icons/salvalor-180.png",
   },
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { status, viewKey } = await sessionView();
   const configured = authEnabled();
+  const showNavigation = status !== "unavailable";
   const content = <SnackbarProvider>
-    <Header
-      signedIn={status === "active"}
-      showNavigation={status !== "unavailable"}
-      showHomeSignIn={status === "anonymous"}
-    />
-    {children}
+    <div className={showNavigation ? "salvalor-app salvalor-with-navigation" : "salvalor-app"}>
+      <Suspense><Header
+        signedIn={status === "active"}
+        showNavigation={showNavigation}
+        showHomeSignIn={status === "anonymous"}
+      /></Suspense>
+      {children}
+    </div>
   </SnackbarProvider>;
   return (
     <html lang="pt-BR" suppressHydrationWarning>

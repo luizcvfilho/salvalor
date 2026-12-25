@@ -1,5 +1,10 @@
 "use client";
 
+import { ReportField, ReportInput } from "./report-input";
+
+import Button from "@mui/material/Button";
+
+import { NativeSelectField } from "./native-select-field";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useFinancialReports } from "../../data/financial-reports";
@@ -51,31 +56,28 @@ export function CategoryEditor({ transaction }: { transaction: Expense }) {
       {!live && <p className="report-muted">A edição de categorias está disponível ao acessar seus dados. Os dados fictícios são apenas para consulta.</p>}
       <form action={() => save(selected)}>
         <div className="report-filters">
-          <label className="report-field report-search">
+          <ReportField className="report-field report-search">
             <span>Buscar categoria</span>
-            <input value={search} maxLength={80} disabled={!live || pending} onChange={event => setSearch(event.target.value)} />
-          </label>
-          <label className="report-field">
-            <span>Nova categoria da compra</span>
-            <select value={selected} disabled={!live || pending} onChange={event => { setDraftCategory(event.target.value); setMessage(""); }}>
+            <ReportInput value={search} maxLength={80} disabled={!live || pending} onChange={event => setSearch(event.target.value)} />
+          </ReportField>
+          <NativeSelectField label="Nova categoria da compra" value={selected} disabled={!live || pending} onChange={event => { setDraftCategory(event.target.value); setMessage(""); }}>
               <option value="">Selecione uma categoria</option>
               {options.map(category => <option key={category.id} value={category.id} disabled={category.archived}>
                 {category.name}{category.archived ? " (arquivada)" : ""}
               </option>)}
-            </select>
-          </label>
-          <button className="report-button" type="submit" disabled={!live || pending || !selectedCategory || selectedCategory.archived}>
+            </NativeSelectField>
+          <Button variant="outlined" className="report-button" type="submit" disabled={!live || pending || !selectedCategory || selectedCategory.archived}>
             Salvar categoria
-          </button>
+          </Button>
         </div>
       </form>
       <div className="report-filters">
-        <button className="report-button" type="button" disabled={!live || pending} onClick={() => setCreating(!creating)} aria-expanded={creating}>
+        <Button variant="outlined" className="report-button" type="button" disabled={!live || pending} onClick={() => setCreating(!creating)} aria-expanded={creating}>
           Criar categoria
-        </button>
-        {transaction.categorySource === "manual" && <button className="report-button" type="button" disabled={!live || pending} onClick={() => save(null)}>
+        </Button>
+        {transaction.categorySource === "manual" && <Button variant="outlined" className="report-button" type="button" disabled={!live || pending} onClick={() => save(null)}>
           Restaurar classificação automática
-        </button>}
+        </Button>}
         <Link href="/classificacoes" className="report-link report-action">Gerenciar categorias</Link>
       </div>
       {creating && <form action={() => startTransition(async () => {
@@ -89,16 +91,16 @@ export function CategoryEditor({ transaction }: { transaction: Expense }) {
         } else setMessage(result.message);
       })}>
         <div className="report-filters">
-          <label className="report-field">
+          <ReportField className="report-field">
             <span>Nome da nova categoria</span>
-            <input value={name} maxLength={80} required disabled={pending} onChange={event => setName(event.target.value)} />
-          </label>
-          <button className="report-button" type="submit" disabled={pending || !name.trim()}>Criar nova categoria</button>
+            <ReportInput value={name} maxLength={80} required disabled={pending} onChange={event => setName(event.target.value)} />
+          </ReportField>
+          <Button variant="outlined" className="report-button" type="submit" disabled={pending || !name.trim()}>Criar nova categoria</Button>
         </div>
       </form>}
       <p className="report-muted" role={error ? "alert" : "status"}>{message}</p>
-      <button className="report-button" type="button" disabled={!live || pending || !selectedCategory || selectedCategory.archived}
-        onClick={() => setCreatingRule(!creatingRule)} aria-expanded={creatingRule}>Usar esta categoria em compras semelhantes</button>
+      <Button variant="outlined" className="report-button" type="button" disabled={!live || pending || !selectedCategory || selectedCategory.archived}
+        onClick={() => setCreatingRule(!creatingRule)} aria-expanded={creatingRule}>Usar esta categoria em compras semelhantes</Button>
       {creatingRule && <CategoryRuleEditor key={selected} categories={categories} live={live}
         accounts={[
           ...accounts.map(account => ({ id: account.id, label: `${account.bank} · ${account.name}` })),

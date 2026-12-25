@@ -1,5 +1,10 @@
 "use client";
 
+import { ReportField, ReportInput } from "../../components/details/report-input";
+
+import Button from "@mui/material/Button";
+
+import { NativeSelectField } from "../../components/details/native-select-field";
 import Link from "next/link";
 import { useState } from "react";
 import { saveManualMovement } from "../../components/preview/manual-actions";
@@ -29,8 +34,8 @@ export function ManualMovementAction({ transaction, defaults = {}, label }: {
   const action = label ?? (transaction ? "Editar lançamento" : "Novo lançamento");
 
   return <>
-    <button type="button" className={`report-button${transaction ? "" : ` ${styles.primary}`}`}
-      onClick={() => setId(primary?.id ?? crypto.randomUUID())}>{action}</button>
+    <Button variant="outlined" type="button" className={`report-button${transaction ? "" : ` ${styles.primary}`}`}
+      onClick={() => setId(primary?.id ?? crypto.randomUUID())}>{action}</Button>
     {id && (activeAccounts.length ? <MovementForm title={action} id={id} transaction={primary || undefined} defaults={defaults}
       onClose={() => setId("")} /> : (
       <p className="report-muted" role="status">Para registrar um lançamento, <Link className="report-link" href="/contas">cadastre uma conta manual</Link> ou <Link className="report-link" href="/cartoes">um cartão manual</Link>.</p>
@@ -63,8 +68,7 @@ function MovementForm({ title, id, transaction, defaults, onClose }: {
     <input type="hidden" name="create" value={String(!transaction)} />
     <div className={styles.fields}>
       {transaction || fixedCard || fixedDestination ? <input type="hidden" name="kind" value={kind} /> : (
-        <label className="report-field">Tipo
-          <select name="kind" value={kind} onChange={event => {
+        <NativeSelectField label="Tipo" name="kind" value={kind} onChange={event => {
             const next = event.target.value as Kind;
             if (next !== "expense" && !bankOptions.some(account => account.id === accountId)) setAccountId("");
             setKind(next);
@@ -72,41 +76,34 @@ function MovementForm({ title, id, transaction, defaults, onClose }: {
             <option value="expense">Despesa</option>
             <option value="income">Receita</option>
             <option value="transfer">Transferência</option>
-          </select>
-        </label>
+          </NativeSelectField>
       )}
       {fixedCard ? <div className="report-field">Cartão<strong>{fixedCard.name}</strong><input type="hidden" name="accountId" value={fixedCard.id} /></div> : (
-        <label className="report-field">{kind === "transfer" ? "Conta de origem" : kind === "income" ? "Conta" : "Conta ou cartão"}
-          <select name="accountId" value={accountId} required onChange={event => {
+        <NativeSelectField label={kind === "transfer" ? "Conta de origem" : kind === "income" ? "Conta" : "Conta ou cartão"} name="accountId" value={accountId} required onChange={event => {
             if (event.target.value === destinationId) setDestinationId("");
             setAccountId(event.target.value);
           }}>
             <option value="">Selecionar</option>
             {sources.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
-          </select>
-        </label>
+          </NativeSelectField>
       )}
       {fixedDestination ? <div className="report-field">Cartão<strong>{fixedDestination.name}</strong>
-        <input type="hidden" name="destinationId" value={fixedDestination.id} /></div> : kind === "transfer" && <label className="report-field">Conta ou cartão de destino
-        <select name="destinationId" value={destinationId} required onChange={event => setDestinationId(event.target.value)}>
+        <input type="hidden" name="destinationId" value={fixedDestination.id} /></div> : kind === "transfer" && <NativeSelectField label="Conta ou cartão de destino" name="destinationId" value={destinationId} required onChange={event => setDestinationId(event.target.value)}>
           <option value="">Selecionar</option>
           {[...bankOptions, ...cardOptions].filter(account => account.id !== accountId)
             .map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
-        </select>
-      </label>}
-      <label className="report-field">Valor (R$)<input name="amount" inputMode="decimal" maxLength={16}
-        defaultValue={decimalInput(transaction?.amountCents ?? defaults.amountCents)} required /></label>
-      <label className="report-field">Data<input name="occurredOn" type="date" min="1900-01-01" max={asOf}
-        defaultValue={transaction?.date ?? asOf} required /></label>
-      <label className={`report-field ${styles.full}`}>Descrição<input name="description" maxLength={150}
-        defaultValue={transaction?.name ?? defaults.description} required /></label>
-      {kind === "expense" && <label className="report-field">Categoria (opcional)
-        <select name="categoryId" defaultValue={currentCategory ?? ""}>
+        </NativeSelectField>}
+      <ReportField className="report-field">Valor (R$)<ReportInput name="amount" inputMode="decimal" maxLength={16}
+        defaultValue={decimalInput(transaction?.amountCents ?? defaults.amountCents)} required /></ReportField>
+      <ReportField className="report-field">Data<ReportInput name="occurredOn" type="date" min="1900-01-01" max={asOf}
+        defaultValue={transaction?.date ?? asOf} required /></ReportField>
+      <ReportField className={`report-field ${styles.full}`}>Descrição<ReportInput name="description" maxLength={150}
+        defaultValue={transaction?.name ?? defaults.description} required /></ReportField>
+      {kind === "expense" && <NativeSelectField label="Categoria (opcional)" name="categoryId" defaultValue={currentCategory ?? ""}>
           <option value="">Usar classificação automática</option>
           {categories.filter(category => (!category.archived && category.code !== "uncategorized") || category.id === currentCategory)
             .map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-        </select>
-      </label>}
+        </NativeSelectField>}
     </div>
     {sources.length === 0 && <p className="report-muted"><Link className="report-link" href="/contas">Cadastre uma conta manual</Link> para registrar esta movimentação.</p>}
     {cardPayment && <p className="report-muted">O pagamento reduz o saldo da conta de origem e o valor em aberto no cartão.</p>}

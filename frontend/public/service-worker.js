@@ -1,4 +1,4 @@
-const CACHE = "balsave-offline-ade02762c6162ca2e5977b8739d16d2488c1dbdd9465244efb6888136f112fb5";
+const CACHE = "balsave-offline-3e7f025e10f3d8f2e348c913b94bdb1d3e59b1a9876e5e948aa6c3d8d68eba44";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {

@@ -9,7 +9,7 @@ export function SignOutForm() {
   const [message, submit, pending] = useActionState(signOut.bind(null, viewKey), undefined);
   return (
     <form action={submit}>
-      <button className="report-button" type="submit" disabled={pending}>{pending ? "Saindo…" : "Sair"}</button>
+      <button type="submit" disabled={pending}>{pending ? "Saindo…" : "Sair"}</button>
       {message && <p className="report-muted" role="alert">{message}</p>}
     </form>
   );

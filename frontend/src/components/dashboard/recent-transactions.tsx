@@ -11,7 +11,7 @@ export function RecentTransactions({ month, transactions, getHref }: {
   return (
     <SectionCard id="lancamentos" title="Lançamentos recentes" description={formatMonth(month)} href={getHref()} linkLabel="Ver extrato" flushContent>
       <TransactionTable label="Lançamentos recentes" rows={orderedTransactions(transactions.map(transaction => ({ transaction }))).slice(0, 4)}
-        getHref={getHref} balanceScope="consolidated" compactDates empty="Nenhum lançamento neste período." />
+        getHref={getHref} balanceScope="consolidated" list compactDates empty="Nenhum lançamento neste período." />
     </SectionCard>
   );
 }

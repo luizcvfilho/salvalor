@@ -13,27 +13,14 @@
   min-width: 0;
 }
 
-.fields label,
+.fields > div,
+.source > div,
 .source {
   display: grid;
   align-content: start;
   gap: 5px;
   font-size: .86rem;
   font-weight: 600;
-}
-
-.fields input,
-.fields select {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  border: 1px solid var(--control-line);
-  border-radius: 10px;
-  padding-inline: 10px;
-  background: var(--background);
-  color: var(--ink);
-  font-size: 1rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .fields small {
@@ -43,7 +30,6 @@
 }
 
 .rate { grid-column: 1 / -1; }
-.rate input { max-width: 12rem; }
 
 .outcome {
   color: var(--ink);
@@ -58,6 +44,10 @@
 .figures dd { font-weight: 650; font-variant-numeric: tabular-nums; }
 .error { color: var(--negative); font-size: .875rem; margin-top: 12px; }
 .error a { text-decoration: underline; }
+
+@media (min-width: 421px) {
+  .fields > div:not(.rate) > label { min-height: 3em; }
+}
 
 @media (min-width: 1024px) {
   .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
