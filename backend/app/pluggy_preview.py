@@ -1,3 +1,4 @@
+import logging
 import os
 from collections import OrderedDict
 from copy import deepcopy
@@ -19,6 +20,7 @@ from app.financial_snapshot import REPORT_TIMEZONE, load_snapshot
 
 
 router = APIRouter(prefix="/_internal/pluggy", include_in_schema=False)
+logger = logging.getLogger(__name__)
 
 snapshot_state_lock = Lock()
 owner_snapshot_locks: WeakValueDictionary[UUID, Lock] = WeakValueDictionary()
@@ -150,15 +152,36 @@ def api_key() -> str:
 
 @router.post("/token")
 def create_token(secret: auth.InternalSecret, owner: UUID = Depends(auth.require_user)) -> JSONResponse:
+    stage = "rate_limit"
     try:
         limit_key = digest(secret, f"pluggy/connect-token/{owner}".encode(), "sha256")
         auth.enforce_rate_limits((limit_key, CONNECT_TOKENS_PER_WINDOW), detail="Too many Connect token requests")
+        stage = "authentication"
+        key = api_key()
+        stage = "connect_token"
         token = pluggy.request(
-            "/connect_token", api_key=api_key(), body={"options": {"clientUserId": str(owner)}},
+            "/connect_token", api_key=key, body={"options": {"clientUserId": str(owner)}},
         ).get("accessToken")
+        stage = "token_validation"
         if not isinstance(token, str) or not token:
             raise pluggy.PluggyError("Pluggy returned an invalid Connect token.")
-    except (KeyError, psycopg.Error, pluggy.PluggyError):
+    except (KeyError, psycopg.Error, pluggy.PluggyError) as error:
+        if isinstance(error, pluggy.PluggyAPIError):
+            reason = "provider_http_error"
+            status = error.status
+        elif isinstance(error, psycopg.Error):
+            reason, status = "database_error", None
+        elif isinstance(error, KeyError):
+            reason, status = "missing_configuration", None
+        elif str(error) == "Pluggy application credentials are missing.":
+            reason, status = "missing_credentials", None
+        elif str(error).startswith("Could not reach Pluggy at "):
+            reason, status = "provider_unreachable", None
+        elif stage == "token_validation" or str(error).startswith(("Unexpected response from Pluggy at ", "Pluggy did not return a valid API key.")):
+            reason, status = "invalid_provider_response", None
+        else:
+            reason, status = "provider_error", None
+        logger.warning("Pluggy Connect token failed: stage=%s reason=%s provider_status=%s", stage, reason, status)
         raise HTTPException(status_code=503, detail="Could not start Pluggy Connect") from None
     return response({"accessToken": token, "connectorId": pluggy.MEU_PLUGGY_CONNECTOR_ID})
 
