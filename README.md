@@ -2,6 +2,8 @@
 
 A personal finance web application in Brazilian Portuguese (pt-BR) that uses Brazilian reais (BRL). The dashboard supports a synthetic demo and private accounts with manual tracking and optional Meu Pluggy connections.
 
+See the [AI assistant plan](docs/ai-assistant/README.md) for the proposed capabilities and rollout.
+
 ## Run locally
 
 Use Make, a running Docker engine with the Compose v2 plugin, and `openssl`. From a clean checkout, run the following commands to generate a local `.env`, build and start the stack, and check database readiness through Caddy. Compose applies the migrations automatically.
