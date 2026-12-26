@@ -15,7 +15,7 @@ export function NetWorthSummary() {
     return () => { active = false; };
   }, [asOf, live]);
   return <SectionCard id="patrimonio" title="Patrimônio líquido" href="/patrimonio" linkLabel="Ver patrimônio" description="Ativos menos dívidas">
-    <p className={live && data ? "dashboard-balance-amount" : "report-muted"}>
+    <p className={live && data ? "financial-card-primary-value" : "report-muted"}>
       {!live ? "Entre para acompanhar" : data === undefined ? "Carregando…" : formatAvailableMoney(data?.report.netWorthCents ?? null)}
     </p>
     {live && data && !data.report.complete && <p className="report-muted">Existem dados indisponíveis ou possíveis registros sobrepostos.</p>}

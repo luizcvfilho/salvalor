@@ -15,16 +15,13 @@ export function PageHeading({ title, description, controls }: { title: string; d
   );
 }
 
-export function FinancialFooter({ live, manualLedgerAvailable, connectionCount, children }: {
+export function FinancialFooter({ live, children }: {
   live: boolean;
-  manualLedgerAvailable?: boolean;
-  connectionCount?: number;
   children?: ReactNode;
 }) {
+  if (live && !children) return null;
   return <footer className="balsave-financial-footer">
-    <span>{!live ? "Dados fictícios" : manualLedgerAvailable
-      ? connectionCount ? "Contas manuais e dados do Meu Pluggy" : "Controle manual"
-      : "Dados do Meu Pluggy"}</span>
+    {!live && <span>Dados fictícios</span>}
     {children}
   </footer>;
 }
@@ -39,7 +36,7 @@ export function ReportLayout({ title, description, controls, dashboardMonth, das
   children: ReactNode;
   back?: { href: string; label: string };
 }) {
-  const { live, planningMonths, failedConnections, failedInvestments, categoryCatalogStale, manualLedgerAvailable, connectionCount } = useFinancialReports();
+  const { live, planningMonths, failedConnections, failedInvestments, categoryCatalogStale } = useFinancialReports();
   const month = optionValue(dashboardMonth, planningMonths);
   return (
     <main className="balsave-shell report-layout">
@@ -49,7 +46,7 @@ export function ReportLayout({ title, description, controls, dashboardMonth, das
       {!!failedInvestments && <p className="report-muted" role="status">Alguns investimentos estão indisponíveis. O saldo consolidado pode estar incompleto.</p>}
       {categoryCatalogStale && <p className="report-muted" role="status">Não foi possível atualizar o catálogo de categorias. Suas escolhas foram preservadas e as categorias disponíveis continuam em uso.</p>}
       {children}
-      <FinancialFooter live={live} manualLedgerAvailable={manualLedgerAvailable} connectionCount={connectionCount}>
+      <FinancialFooter live={live}>
         {!back && <Link href={reportHref("/", { mes: month, etiquetas: dashboardTags, ...dashboardFilters })} className="report-link report-back">← Voltar ao painel</Link>}
       </FinancialFooter>
     </main>

@@ -248,6 +248,11 @@
 .table[data-list] .categoryAction { min-height: 36px; }
 .table[data-list] .tags[data-empty] { display: none; }
 .table[data-list] .compactOrigin { display: inline; }
+.table[data-list] { font-size: var(--card-data-size); }
+.table[data-list] .name,
+.table[data-list] .value { color: var(--card-data-color); font-weight: var(--card-data-weight); }
+.table[data-list] .metadata,
+.table[data-list] .amountDetail { color: var(--card-detail-color); font-size: var(--card-detail-size); }
 @media (max-width: 760px) {
   .table[data-list] tbody tr { padding: 12px 14px; grid-template-columns: minmax(0, 1fr) auto; }
   .table[data-list] tbody .description { grid-area: 1 / 1; padding: 0; }

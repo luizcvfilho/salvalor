@@ -69,7 +69,7 @@ export function DashboardPage() {
   const previousFocus = useRef<HTMLElement | null>(null);
   const {
     accounts, asOf, cards: cardList, investments, positions, planningMonths, planningMonthOptions, plannedInstallments, currentMonth, reportedTransactions, receivableGroups, spending, paceChartPoints, comparisonMonths, estimatedSpendingCoverage,
-    balanceHistory, balanceChartPoint, failedConnections, failedInvestments, live, manualLedgerAvailable, connectionCount,
+    balanceHistory, balanceChartPoint, failedConnections, failedInvestments, live,
   } = useFinancialReports();
   const currentDay = Number(asOf.slice(8));
   const balances = summarizeBalances(accountBalances(accounts));
@@ -224,7 +224,7 @@ export function DashboardPage() {
           linkLabel="Ver contas"
           description="Contas e investimentos acompanhados"
         >
-          <p className="dashboard-balance-amount">{formatAvailableMoney(displayedBalance)}</p>
+          <p className="financial-card-primary-value">{formatAvailableMoney(displayedBalance)}</p>
           {variation !== null && (
             <p className="dashboard-balance-change">
               <span data-loss={variation < 0 || undefined}><span aria-hidden="true">{variation < 0 ? "↘" : "↗"}</span> {variation > 0 ? "+" : ""}{formatPercent(variation)}</span>
@@ -297,6 +297,7 @@ export function DashboardPage() {
           id="cartoes"
           title="Limite usado nos cartões"
           href={details("/cartoes")}
+          alignedRows
           value={formatAvailableMoney(cardList.length ? cards.usedCents : null)}
           detail={cardList.length && cards.limitCents !== null ? `de ${formatMoney(cards.limitCents)}` : undefined}
           indicator={cardUsage !== null && (
@@ -305,7 +306,7 @@ export function DashboardPage() {
                 aria-label="Proporção do limite total dos cartões usada"
                 aria-valuetext={formatPercent(cardUsage)}
                 value={Math.max(0, Math.min(cardUsage, 1)) * 100}
-                sx={{ flex: 1 }}
+                sx={{ flex: 1, bgcolor: "var(--line)", "& .MuiLinearProgress-bar": { bgcolor: "var(--green)" } }}
               />
               <Typography variant="body2" color="var(--text-secondary)" sx={{ fontVariantNumeric: "tabular-nums" }}>
                 {formatPercent(cardUsage)}
@@ -323,7 +324,7 @@ export function DashboardPage() {
               <>
                 {formatAvailableMoney(card.usedCents)}{" "}
                 <Typography component="span" variant="inherit" color="var(--text-secondary)" sx={{ fontWeight: 400 }}>
-                  / {formatAvailableMoney(card.limitCents)}
+                  de {formatAvailableMoney(card.limitCents)}
                 </Typography>
               </>
             ),
@@ -356,7 +357,7 @@ export function DashboardPage() {
           compareToReference={comparisonCount > 0}
         /></>}
       </SectionCard>
-      <FinancialFooter live={live} manualLedgerAvailable={manualLedgerAvailable} connectionCount={connectionCount} />
+      <FinancialFooter live={live} />
     </main>
   );
 }

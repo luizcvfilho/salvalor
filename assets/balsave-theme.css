@@ -47,6 +47,20 @@
   --radius-card: 18px;
   --radius-button: 10px;
   --space-unit: 4px;
+
+  /* Shared financial-card typography. */
+  --card-value-primary-size: clamp(1.95rem, 4.2vw, 3.2rem);
+  --card-value-featured-size: clamp(1.6rem, 5vw, 2.25rem);
+  --card-value-secondary-size: 1.125rem;
+  --card-title-size: 1.0625rem;
+  --card-title-weight: 660;
+  --card-data-size: .875rem;
+  --card-detail-size: .75rem;
+  --card-value-weight: 650;
+  --card-data-weight: 600;
+  --card-data-color: var(--text-primary);
+  --card-detail-color: var(--text-secondary);
+  --card-positive-color: var(--positive);
 }
 
 :root[data-theme="dark"] {

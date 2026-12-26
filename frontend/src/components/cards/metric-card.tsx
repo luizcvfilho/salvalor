@@ -14,24 +14,25 @@ type Props = {
   rows: BreakdownRow[];
   highlighted?: boolean;
   href?: string;
+  alignedRows?: boolean;
 };
 
-export function MetricCard({ id, title, value, detail, indicator, rows, highlighted, href }: Props) {
+export function MetricCard({ id, title, value, detail, indicator, rows, highlighted, href, alignedRows }: Props) {
   return (
     <SectionCard id={id} title={title} highlighted={highlighted} href={href} linkSurface>
       <Stack direction="row" useFlexGap spacing={0.75} sx={{ alignItems: "baseline", flexWrap: "wrap" }}>
         <Typography
           color="primary.main"
-          sx={{ fontSize: "clamp(1.6rem, 5vw, 2.25rem)", fontWeight: 600, lineHeight: 1.2, fontVariantNumeric: "tabular-nums" }}
+          sx={{ fontSize: "var(--card-value-featured-size)", fontWeight: "var(--card-value-weight)", color: "var(--card-data-color)", lineHeight: 1.2, fontVariantNumeric: "tabular-nums" }}
         >
           {value}
         </Typography>
         {detail && (
-          <Typography variant="body2" color="var(--text-secondary)" sx={{ fontVariantNumeric: "tabular-nums" }}>{detail}</Typography>
+          <Typography variant="body2" color="var(--card-detail-color)" sx={{ fontSize: "var(--card-data-size)", fontVariantNumeric: "tabular-nums" }}>{detail}</Typography>
         )}
       </Stack>
       {indicator && <Box sx={{ mt: 1 }}>{indicator}</Box>}
-      <BreakdownList rows={rows} />
+      <BreakdownList rows={rows} aligned={alignedRows} />
     </SectionCard>
   );
 }

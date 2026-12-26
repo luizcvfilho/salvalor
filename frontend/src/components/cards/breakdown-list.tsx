@@ -8,14 +8,15 @@ export type BreakdownRow = {
   value: ReactNode;
 };
 
-export function BreakdownList({ rows }: { rows: BreakdownRow[] }) {
+export function BreakdownList({ rows, aligned = false }: { rows: BreakdownRow[]; aligned?: boolean }) {
   return (
     <Box component="dl" sx={{ m: 0, mt: 1 }}>
       {rows.map(({ key, label, value }) => (
         <Box
           key={key}
           sx={{
-            display: "flex",
+            display: aligned ? "grid" : "flex",
+            ...(aligned && { gridTemplateColumns: "minmax(0, 1fr) minmax(0, auto)" }),
             flexWrap: "wrap",
             alignItems: "baseline",
             justifyContent: "space-between",
@@ -25,8 +26,8 @@ export function BreakdownList({ rows }: { rows: BreakdownRow[] }) {
             "&:last-child": { pb: 0 },
           }}
         >
-          <Typography component="dt" variant="body2" color="var(--text-secondary)">{label}</Typography>
-          <Typography component="dd" variant="body2" sx={{ m: 0, marginInlineStart: "auto", textAlign: "end", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
+          <Typography component="dt" variant="body2" color="var(--card-detail-color)" sx={{ minWidth: 0, overflowWrap: "anywhere", fontSize: "var(--card-data-size)" }}>{label}</Typography>
+          <Typography component="dd" variant="body2" sx={{ m: 0, minWidth: 0, overflowWrap: "anywhere", marginInlineStart: "auto", textAlign: "end", color: "var(--card-data-color)", fontSize: "var(--card-data-size)", fontVariantNumeric: "tabular-nums", fontWeight: "var(--card-data-weight)" }}>
             {value}
           </Typography>
         </Box>

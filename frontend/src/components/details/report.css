@@ -53,7 +53,7 @@
 .report-cell-detail {
   display: block;
   color: var(--muted);
-  font-size: .8125rem;
+  font-size: var(--card-detail-size);
   overflow-wrap: anywhere;
 }
 
@@ -244,15 +244,15 @@
 }
 
 .report-metrics dt {
-  font-size: 0.875rem;
-  color: var(--text-secondary);
+  font-size: var(--card-data-size);
+  color: var(--card-detail-color);
 }
 
 .report-metrics dd {
   margin: 2px 0 0;
-  color: var(--primary);
-  font-size: 1.125rem;
-  font-weight: 600;
+  color: var(--card-data-color);
+  font-size: var(--card-value-secondary-size);
+  font-weight: var(--card-value-weight);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -326,8 +326,19 @@
 }
 
 .report-strong {
-  font-weight: 600;
+  font-weight: var(--card-data-weight);
   font-variant-numeric: tabular-nums;
+}
+
+.financial-card-primary-value {
+  margin-top: 8px;
+  color: var(--card-data-color);
+  font-size: var(--card-value-primary-size);
+  font-weight: var(--card-value-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -.063em;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 760px) {
@@ -363,9 +374,10 @@
   gap: 10px;
   min-height: 54px;
   padding: 9px 0;
-  font-size: .875rem;
-  font-weight: 640;
+  font-size: var(--card-data-size);
+  font-weight: var(--card-data-weight);
 }
+.spending-category-link > span:last-child { font-variant-numeric: tabular-nums; }
 .spending-category-breakdown { display: grid; gap: 5px; overflow-wrap: anywhere; }
 .spending-category-link:hover .spending-category-breakdown > span:first-child,
 .spending-category-link[aria-current] .spending-category-breakdown > span:first-child {
@@ -387,7 +399,7 @@
 .spending-report-metrics dl > div { padding-inline: 0; border: 0; }
 .spending-report-metrics dl > div:first-child { flex: 1 1 240px; }
 .spending-report-metrics dl > div:first-child dd {
-  font-size: clamp(1.5rem, 3vw, 2.4rem);
+  font-size: var(--card-value-featured-size);
   line-height: 1.1;
   letter-spacing: -.063em;
 }

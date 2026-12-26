@@ -58,8 +58,8 @@
 
 .panelHeading h2 {
   margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 660;
+  font-size: var(--card-title-size);
+  font-weight: var(--card-title-weight);
 }
 
 .tagButton {

@@ -1,0 +1,17 @@
+.balances { margin: 16px 0; }
+.balances > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 6px 0;
+}
+.balances dt { color: var(--card-detail-color); font-size: var(--card-data-size); }
+.balances dd { margin: 0; color: var(--card-data-color); font-size: var(--card-value-secondary-size); font-weight: var(--card-value-weight); font-variant-numeric: tabular-nums; }
+.balances dd.available { color: var(--card-positive-color); }
+
+.goals { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.goals li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding: 12px 0; color: var(--card-data-color); font-size: var(--card-data-size); }
+.goals li + li { border-top: 1px solid var(--line); }
+.goalAmount { color: var(--card-detail-color); font-variant-numeric: tabular-nums; }

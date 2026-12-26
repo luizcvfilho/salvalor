@@ -41,7 +41,7 @@ export function NetWorthPage() {
     <SectionCard id="patrimonio" title="Patrimônio líquido" description="Ativos menos dívidas, na data escolhida.">
       <ReportField className="report-field"><span>Data de referência</span><ReportInput type="date" min="1900-01-01" max={asOf} value={day} onChange={event => { if (event.target.value) setDay(event.target.value); }} /></ReportField>
       {!live ? <p className="report-muted">Entre na sua conta para acompanhar seu patrimônio.</p> : data === undefined ? <p role="status">Carregando patrimônio…</p> : data === null ? <p role="alert">Não foi possível carregar o patrimônio.</p> : <>
-        <p className="dashboard-balance-amount">{formatAvailableMoney(data.report.netWorthCents)}</p>
+        <p className="financial-card-primary-value">{formatAvailableMoney(data.report.netWorthCents)}</p>
         {data.report.components.some(component => component.estimated && component.available && !component.excluded) && <p className="report-muted">O patrimônio inclui estimativa de cartão baseada no saldo ou no limite utilizado informado pela Pluggy. O limite utilizado pode diferir da dívida real.</p>}
         {!data.report.complete && <p role="status" className="report-muted">Total indisponível: há valores, histórico ou identificação de recursos sobrepostos pendentes. Os valores abaixo são parciais.</p>}
         {data.report.capturedOn && <p className="report-muted">Dados Open Finance capturados em {formatNumericDate(data.report.capturedOn)}.</p>}

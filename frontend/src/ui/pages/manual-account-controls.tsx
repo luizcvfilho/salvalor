@@ -42,12 +42,12 @@ export function AddManualAccount({ kind }: { kind: Method }) {
     <Button variant="outlined" className={`report-button ${styles.primary}`} type="button" onClick={() => setStep("choose")}>{labels.add}</Button>
     {step === "choose" && <CatalogDialog title={labels.add} onClose={close}>
       <div className={styles.choices}>
-        <Button variant="outlined" type="button" className="report-button" onClick={() => { setId(crypto.randomUUID()); setStep("form"); }}>
-          Cadastrar manualmente<small>Registre suas movimentações pelo SalValor.</small>
+        <Button variant="outlined" type="button" className={`report-button ${styles.choice}`} onClick={() => { setId(crypto.randomUUID()); setStep("form"); }}>
+          <span>Cadastrar manualmente</span><small>Registre suas movimentações pelo SalValor.</small>
         </Button>
-        <Link className="report-button" href="/conexoes">
-          Conectar via Open Finance<small>Importe as movimentações da instituição.</small>
-        </Link>
+        <Button component={Link} variant="outlined" className={`report-button ${styles.choice}`} href="/conexoes">
+          <span>Conectar via Open Finance</span><small>Importe as movimentações da instituição.</small>
+        </Button>
         <Button variant="outlined" type="button" className="report-button" onClick={close}>Cancelar</Button>
       </div>
     </CatalogDialog>}

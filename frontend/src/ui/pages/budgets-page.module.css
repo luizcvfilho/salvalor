@@ -2,5 +2,6 @@
 .list { list-style: none; padding: 0; margin: 0; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--border); }
 .row:last-child { border-bottom: 0; }
-.detail, .over { display: block; margin-top: .3rem; font-size: .9rem; color: var(--text-secondary); }
-.over { color: var(--danger, #b42318); font-weight: 600; }
+.detail, .over { display: block; margin-top: .3rem; font-size: var(--card-data-size); color: var(--card-detail-color); font-variant-numeric: tabular-nums; }
+.over { color: var(--negative); font-weight: var(--card-data-weight); }
+.row strong { color: var(--card-data-color); font-weight: var(--card-data-weight); font-variant-numeric: tabular-nums; }

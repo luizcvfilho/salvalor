@@ -33,15 +33,6 @@
 .dashboard-balance .line-chart { --chart-series: var(--balance-chart); }
 .dashboard-balance .chart-fill { fill: var(--balance-chart); }
 
-.dashboard-balance-amount {
-  margin-top: 8px;
-  font-size: clamp(1.95rem, 4.2vw, 3.2rem);
-  font-weight: 640;
-  line-height: 1.1;
-  letter-spacing: -.063em;
-  overflow-wrap: anywhere;
-}
-
 .dashboard-balance-change {
   display: flex;
   align-items: center;
@@ -63,7 +54,7 @@
 }
 
 .dashboard-balance-change [data-loss] { background: var(--red-soft); color: var(--red); }
-.dashboard-balance-note { margin-top: 6px; color: var(--muted); font-size: .75rem; }
+.dashboard-balance-note { margin-top: 6px; color: var(--card-detail-color); font-size: var(--card-detail-size); }
 
 .dashboard-summary { display: flex; flex-direction: column; }
 .dashboard-monthly { margin-bottom: 18px; }
@@ -77,9 +68,9 @@
 }
 
 .dashboard-monthly > div + div { border-top: 1px solid var(--line); }
-.dashboard-monthly dt { display: flex; align-items: center; gap: 10px; font-size: .875rem; font-weight: 520; }
-.dashboard-monthly dd { margin: 0; font-size: 1.23rem; font-weight: 660; letter-spacing: -.035em; text-align: end; }
-.dashboard-monthly > div:first-child dd { color: var(--green); }
+.dashboard-monthly dt { display: flex; align-items: center; gap: 10px; color: var(--card-detail-color); font-size: var(--card-data-size); font-weight: 520; }
+.dashboard-monthly dd { margin: 0; color: var(--card-data-color); font-size: var(--card-value-secondary-size); font-weight: var(--card-value-weight); font-variant-numeric: tabular-nums; letter-spacing: -.035em; text-align: end; }
+.dashboard-monthly > div:first-child dd { color: var(--card-positive-color); }
 
 .dashboard-monthly dt > span {
   display: inline-grid;
@@ -103,13 +94,15 @@
 
 .dashboard-category-more summary { display: list-item; padding-block: 8px; cursor: pointer; color: var(--muted); font-size: .75rem; }
 .dashboard-category-more ul { margin-top: 0; }
-.dashboard-category-totals { display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 7px; color: var(--muted); font-size: .75rem; }
+.dashboard-category-totals { display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 7px; color: var(--card-detail-color); font-size: var(--card-detail-size); }
 .dashboard-category-total { display: flex; justify-content: space-between; gap: 8px; }
+.dashboard-category-total strong { color: var(--card-data-color); font-weight: var(--card-data-weight); font-variant-numeric: tabular-nums; }
 .dashboard-category-totals a { width: auto; min-height: 30px; font-size: inherit; }
 
 .dashboard-investments { margin: 0; padding: 0; list-style: none; }
-.dashboard-investments li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: .875rem; }
-.dashboard-investments strong { text-align: end; font-variant-numeric: tabular-nums; }
+.dashboard-investments li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--card-data-color); font-size: var(--card-data-size); }
+.dashboard-investments strong { text-align: end; font-weight: var(--card-data-weight); font-variant-numeric: tabular-nums; }
+
 
 @media (min-width: 761px) and (max-width: 960px) {
   .dashboard-overview { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); }

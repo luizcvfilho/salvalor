@@ -123,7 +123,6 @@ test("registers, signs out and keeps two browser sessions independent", async ({
     await otherPage.getByLabel("Senha", { exact: true }).fill(password);
     await otherPage.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(otherPage.getByRole("heading", { name: "Saldo em contas", exact: true })).toBeVisible();
-    await expect(otherPage.getByText("Dados do Meu Pluggy", { exact: true })).toBeVisible();
     await expect(otherPage.getByRole("link", { name: "Entrar", exact: true })).toHaveCount(0);
 
     await signOut(page);

@@ -5,6 +5,7 @@ import { ReportField, ReportInput } from "../../components/details/report-input"
 import Button from "@mui/material/Button";
 
 import { NativeSelectField } from "../../components/details/native-select-field";
+import { useSnackbar } from "../../components/layout/snackbar-provider";
 import Link from "next/link";
 import { useState } from "react";
 import { saveManualMovement } from "../../components/preview/manual-actions";
@@ -23,6 +24,7 @@ export function ManualMovementAction({ transaction, defaults = {}, label }: {
   label?: string;
 }) {
   const { manualLedgerAvailable, accounts, cards, reportedTransactions } = useFinancialReports();
+  const notify = useSnackbar();
   const [id, setId] = useState("");
   if (!manualLedgerAvailable) return null;
 
@@ -35,11 +37,17 @@ export function ManualMovementAction({ transaction, defaults = {}, label }: {
 
   return <>
     <Button variant="outlined" type="button" className={`report-button${transaction ? "" : ` ${styles.primary}`}`}
-      onClick={() => setId(primary?.id ?? crypto.randomUUID())}>{action}</Button>
-    {id && (activeAccounts.length ? <MovementForm title={action} id={id} transaction={primary || undefined} defaults={defaults}
-      onClose={() => setId("")} /> : (
-      <p className="report-muted" role="status">Para registrar um lançamento, <Link className="report-link" href="/contas">cadastre uma conta manual</Link> ou <Link className="report-link" href="/cartoes">um cartão manual</Link>.</p>
-    ))}
+      onClick={() => {
+        if (!activeAccounts.length) {
+          notify("Para registrar um lançamento, cadastre uma conta manual ou um cartão manual.", {
+            content: dismiss => <>Para registrar um lançamento, <Link className={styles.noticeLink} href="/contas" onClick={dismiss}>cadastre uma conta manual</Link> ou <Link className={styles.noticeLink} href="/cartoes" onClick={dismiss}>um cartão manual</Link>.</>,
+          });
+          return;
+        }
+        setId(primary?.id ?? crypto.randomUUID());
+      }}>{action}</Button>
+    {id && <MovementForm title={action} id={id} transaction={primary || undefined} defaults={defaults}
+      onClose={() => setId("")} />}
   </>;
 }
 
