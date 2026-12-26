@@ -1,7 +1,7 @@
 import psycopg
 from fastapi import FastAPI, HTTPException
 
-from app import auth, budget_api, category_api, category_rule_api, database, goal_api, investment_api, manual_api, net_worth_api, pluggy_preview, receivable_api, simulator_api, tag_api
+from app import auth, budget_api, category_api, category_rule_api, database, fixed_expense_api, goal_api, investment_api, manual_api, net_worth_api, pluggy_preview, receivable_api, simulator_api, tag_api
 
 app = FastAPI(
     title="Balsave API",
@@ -11,6 +11,7 @@ app = FastAPI(
 )
 app.include_router(auth.router)
 app.include_router(budget_api.router)
+app.include_router(fixed_expense_api.router)
 app.include_router(pluggy_preview.router)
 app.include_router(category_api.router)
 app.include_router(category_rule_api.router)

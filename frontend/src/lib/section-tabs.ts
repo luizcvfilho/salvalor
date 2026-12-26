@@ -4,6 +4,7 @@ export const sectionTabs = {
   extrato: [
     { label: "Lançamentos", path: "/lancamentos" },
     { label: "A receber", path: "/a-receber" },
+    { label: "Despesas fixas", path: "/despesas-fixas" },
   ],
   gastos: [
     { label: "Por categoria", path: "/gastos" },

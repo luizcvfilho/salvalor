@@ -136,8 +136,8 @@ export async function revokeSession(viewKey: string | null) {
   }
 }
 
-type FinancialReadPath = "goals" | `budgets?month=${string}` | `net-worth?asOf=${string}` | "snapshot" | "categories" | "tags" | "manual-status" | "investments" | "investments/performance" | "investments/concentration";
-type FinancialMutationPath = "token" | "connections" | "reconciliation" | "position-links"
+type FinancialReadPath = `fixed-expenses?month=${string}` | "goals" | `budgets?month=${string}` | `net-worth?asOf=${string}` | "snapshot" | "categories" | "tags" | "manual-status" | "investments" | "investments/performance" | "investments/concentration";
+type FinancialMutationPath = "fixed-expenses" | "fixed-expenses/match" | "fixed-expenses/delete" | "token" | "connections" | "reconciliation" | "position-links"
   | "category-create" | "category-update" | "category-delete" | "transaction-category"
   | "tag-create" | "tag-update" | "tag-delete" | "transaction-tags"
   | "receivable-plan" | "receivable-link"
@@ -149,7 +149,7 @@ type FinancialMutationPath = "token" | "connections" | "reconciliation" | "posit
 export async function financialRequest(path: FinancialReadPath): Promise<Response | undefined>;
 export async function financialRequest(path: FinancialMutationPath, viewKey: string | null, payload?: object): Promise<Response | undefined>;
 export async function financialRequest(path: FinancialReadPath | FinancialMutationPath, viewKey?: string | null, payload?: object) {
-  const method = (path === "goals" || path === "investments/concentration") && viewKey === undefined || path.startsWith("budgets?month=") || path.startsWith("net-worth?asOf=") || path === "snapshot" || path === "categories" || path === "tags" || path === "manual-status" || path === "investments" || path === "investments/performance" ? "GET" : "POST";
+  const method = (path === "goals" || path === "investments/concentration") && viewKey === undefined || path.startsWith("fixed-expenses?month=") || path.startsWith("budgets?month=") || path.startsWith("net-worth?asOf=") || path === "snapshot" || path === "categories" || path === "tags" || path === "manual-status" || path === "investments" || path === "investments/performance" ? "GET" : "POST";
   if (method === "POST" && !await hasTrustedOrigin()) return new Response(null, { status: 403 });
   if (!authEnabled()) return;
   const sessionId = await currentSessionId();
