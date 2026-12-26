@@ -7,6 +7,8 @@ assets/**
 frontend/**
 !frontend/src/
 !frontend/src/**
+!frontend/public/
+!frontend/public/**
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/next.config.mjs
