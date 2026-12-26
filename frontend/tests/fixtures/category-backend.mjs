@@ -56,6 +56,8 @@ let receivablesEnabled;
 let missingCredit;
 let reconciliationEnabled;
 let includedInAccountId;
+let overlapTesting;
+let positionReviewed;
 let confirmedMovements;
 let investmentTesting;
 let manualInvestments;
@@ -105,6 +107,8 @@ async function reset() {
   missingCredit = false;
   reconciliationEnabled = false;
   includedInAccountId = undefined;
+  overlapTesting = false;
+  positionReviewed = false;
   confirmedMovements = new Map();
   investmentTesting = false;
   missingProviderPerformance = false;
@@ -142,7 +146,8 @@ function snapshot() {
       accounts: [{ id: accountId, name: "Conta de teste", bank: "Banco fictício", balanceCents: 150000 }],
       manualLedgerAvailable: investmentTesting,
       investments: reconciliationEnabled || investmentTesting ? [{ id: investmentId, name: "Fundo de teste", bank: "Banco fictício", balanceCents: 40000,
-        asOf: "2026-11-19", includedInAccountId }] : [],
+        asOf: "2026-11-19", includedInAccountId,
+        ...(overlapTesting && !positionReviewed ? { possibleIncludedAccountIds: [accountId] } : {}) }] : [],
       reconciliationCandidates: reconciliationEnabled ? reconciliationCandidates.filter(candidate => !confirmedMovements.has(candidate.entryId)) : [],
       cards: [],
       transactions: [{
@@ -208,6 +213,7 @@ createServer(async (request, response) => {
     if (body.missingCredit !== undefined) missingCredit = body.missingCredit;
     if (body.assignment !== undefined) assignment = body.assignment;
     if (body.reconciliationEnabled !== undefined) reconciliationEnabled = body.reconciliationEnabled;
+    if (body.overlapTesting !== undefined) overlapTesting = body.overlapTesting;
     if (body.investmentTesting !== undefined) investmentTesting = body.investmentTesting;
     if (body.missingProviderPerformance !== undefined) missingProviderPerformance = body.missingProviderPerformance;
     if (body.failedInvestmentTesting !== undefined) failedInvestmentTesting = body.failedInvestmentTesting;
@@ -343,6 +349,7 @@ createServer(async (request, response) => {
       return respond(response, 404, { detail: "Position unavailable" });
     }
     includedInAccountId = body.accountId ?? undefined;
+    positionReviewed = true;
     return respond(response, 200, { saved: true });
   }
   if (path === "reconciliation" && request.method === "POST" && reconciliationEnabled) {

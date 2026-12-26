@@ -116,6 +116,8 @@ def provider_components(data, day):
             abs(amount) if amount is not None else None, date.fromisoformat(valued) if valued else None, estimated=True))
     if data.get("failedConnections") or data.get("failedInvestments"):
         components.append(net_worth.Component("provider:unavailable", "Open Finance", "asset", "open_finance", None, None))
+    if any(investment.get("possibleIncludedAccountIds") for investment in data.get("investments", [])):
+        components.append(net_worth.Component("provider:investment-overlap", "Possível duplicação de investimento", "asset", "open_finance", None, None))
     return components
 
 

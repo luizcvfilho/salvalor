@@ -15,6 +15,7 @@ export function buildReports(data: FinancialData, live: boolean) {
   const archivedCards = data.archivedCards ?? [];
   const tags = data.tags ?? [];
   const investments = data.investments ?? [];
+  const pendingInvestmentOverlaps = investments.filter(position => position.possibleIncludedAccountIds?.length);
   const positions = [...accounts, ...investments.filter(position => !position.includedInAccountId)];
   const currentMonth = asOf.slice(0, 7);
   const reportedTransactions = data.transactions.filter(transaction => transaction.date <= asOf);
@@ -75,6 +76,10 @@ export function buildReports(data: FinancialData, live: boolean) {
 
   function balanceHistory(banks?: ReadonlySet<string>) {
     const includesBank = ({ bank }: { bank: string }) => !banks?.size || banks.has(bank);
+    if (pendingInvestmentOverlaps.some(includesBank)) {
+      return { points: [], partial: true, description: undefined,
+        emptyMessage: "Confirme a possível duplicação de investimento para consultar o saldo consolidado." };
+    }
     const snapshots = balanceSnapshots.filter(({ month }) => month < currentMonth).map(({ month, accounts }) => ({
       month,
       accounts: accounts.filter(includesBank),
@@ -151,7 +156,7 @@ export function buildReports(data: FinancialData, live: boolean) {
   }
 
   return {
-    ...data, tags, investments, archivedAccounts, archivedCards, positions, receivableGroups, receivables, receivableCredits, live, currentMonth, months, monthOptions, reportedTransactions, spending, expenses, trackedRefunds,
+    ...data, tags, investments, pendingInvestmentOverlaps, archivedAccounts, archivedCards, positions, receivableGroups, receivables, receivableCredits, live, currentMonth, months, monthOptions, reportedTransactions, spending, expenses, trackedRefunds,
     plannedInstallments, planningMonths, planningMonthOptions, planningMaxDate,
     expenseCategories, paceChartPoints, comparisonMonths, estimatedSpendingCoverage, canCompare, balanceHistory, balanceChartPoint, transactionSource, transactionInstitution,
   };

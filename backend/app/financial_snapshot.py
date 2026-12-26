@@ -635,6 +635,15 @@ def load_snapshot(
             account_id = position_links[position["id"]]
             if account_id in accounts:
                 position["includedInAccountId"] = account_id
+            elif account_id is not None:
+                # A saved link to an unavailable account must not become a separate position.
+                position["possibleIncludedAccountIds"] = [account_id]
+        elif position["balanceCents"] != 0:
+            possible = [account["id"] for account in accounts.values()
+                        if account.get("_itemId") == position.get("_itemId")
+                        and account.get("includedAutomaticBalanceCents")]
+            if possible:
+                position["possibleIncludedAccountIds"] = possible
     all_positions = [*accounts.values(), *investments.values()]
     all_entries = list(entries.values())
     candidates = reconcile(all_entries, all_positions, decisions or {})

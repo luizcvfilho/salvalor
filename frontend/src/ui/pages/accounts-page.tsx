@@ -78,7 +78,7 @@ function InvestmentBalances({ banks }: { banks: ReadonlySet<string> }) {
   const tracked = positions.filter(position => !banks.size || banks.has(position.bank));
   return <SectionCard id="saldos-investimentos" title="Investimentos" highlighted
     description="Contas e investimentos acompanhados. Valores indicados como incluídos em uma conta são contados uma única vez.">
-    <ReportMetrics items={[{ label: "Saldo consolidado acompanhado", value: tracked.every(position => position.balanceCents !== null)
+    <ReportMetrics items={[{ label: "Saldo consolidado acompanhado", value: !visible.some(position => position.possibleIncludedAccountIds?.length) && tracked.every(position => position.balanceCents !== null)
       ? formatMoney(tracked.reduce((sum, position) => sum + (position.balanceCents ?? 0), 0)) : "Indisponível" }]} />
     {failedInvestments ? <p className="report-muted" role="status">Parte dos investimentos está indisponível. O total pode estar incompleto.</p> : null}
     <BreakdownList rows={[
@@ -95,7 +95,7 @@ function InvestmentBalances({ banks }: { banks: ReadonlySet<string> }) {
       }),
       ...visible.map(position => ({
       key: position.id,
-      label: <><Link className="report-link report-action" href={position.manualInvestment ? `/investimentos#investimento-${position.id}` : href({ investimento: position.id, aba: undefined })}>{position.name}</Link>{position.manualInvestment ? " · manual" : ""}{position.includedInAccountId ? " · incluído no saldo da conta" : ""}</>,
+      label: <><Link className="report-link report-action" href={position.manualInvestment ? `/investimentos#investimento-${position.id}` : href({ investimento: position.id, aba: undefined })}>{position.name}</Link>{position.manualInvestment ? " · manual" : ""}{position.includedInAccountId ? " · incluído no saldo da conta" : ""}{position.possibleIncludedAccountIds?.length ? " · possível duplicação" : ""}</>,
       value: formatAvailableMoney(position.balanceCents),
       })),
     ]} />

@@ -447,6 +447,32 @@ class FinancialSnapshotTests(TestCase):
         self.assertEqual(included["balanceSnapshots"][0]["accounts"], [{"id": ACCOUNT, "bank": "Meu Pluggy · conexão 1", "balanceCents": 110200}])
         self.assertTrue(all(not any(key.startswith("_") for key in entry) for entry in snapshot["transactions"]))
 
+    def test_automatic_account_overlap_requires_and_preserves_a_position_decision(self):
+        investment_id = str(UUID(int=10))
+        missing_account = str(UUID(int=99))
+        bank = {"id": ACCOUNT, "type": "BANK", "subtype": "CHECKING_ACCOUNT", "currencyCode": "BRL", "balance": 1100,
+                "bankData": {"transferNumber": "001/0001/00001-2", "automaticallyInvestedBalance": 1100}}
+        position = {"id": investment_id, "itemId": ACCOUNT, "currencyCode": "BRL", "balance": 900,
+                    "date": "2026-11-12", "type": "MUTUAL_FUND"}
+        with (patch("app.financial_snapshot.datetime", wraps=datetime) as clock,
+              patch.object(pluggy, "meu_pluggy_item"), patch.object(pluggy, "institutions", return_value=[]),
+              patch.object(pluggy, "accounts", return_value=[bank]), patch.object(pluggy, "transactions", return_value=[]),
+              patch.object(pluggy, "investments", return_value=[position]),
+              patch.object(pluggy, "investment_transactions", return_value=[])):
+            clock.now.return_value = datetime(2026, 11, 14)
+            def snapshot(links=None):
+                return load_snapshot((UUID(ACCOUNT),), "test", position_links=links)["investments"][0]
+            self.assertEqual(snapshot()["possibleIncludedAccountIds"], [ACCOUNT])
+            self.assertNotIn("possibleIncludedAccountIds", snapshot({investment_id: None}))
+            self.assertEqual(snapshot({investment_id: ACCOUNT})["includedInAccountId"], ACCOUNT)
+            self.assertEqual(snapshot({investment_id: missing_account})["possibleIncludedAccountIds"], [missing_account])
+            position["balance"] = 0
+            self.assertNotIn("possibleIncludedAccountIds", snapshot())
+            position["balance"] = None
+            self.assertEqual(snapshot()["possibleIncludedAccountIds"], [ACCOUNT])
+            bank["bankData"]["transferNumber"] = "077/0001/00001-2"
+            self.assertNotIn("possibleIncludedAccountIds", snapshot())
+
     def test_fund_selection_respects_provider_type_status_and_availability(self):
         position = {"itemId": ACCOUNT, "currencyCode": "BRL", "balance": 900, "date": "2026-11-14"}
         variations = [

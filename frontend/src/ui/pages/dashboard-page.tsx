@@ -27,6 +27,7 @@ import { useReportQuery } from "../../components/details/report-query";
 import { useTagFilter } from "../../components/details/tag-filter";
 import { useCategoryOptions } from "../../components/details/transaction-filters";
 import { accountBalances, cardLabel } from "../../data/financial-data";
+import { InvestmentOverlapNotice } from "../../components/details/investment-overlap-notice";
 import { useFinancialReports } from "../../data/financial-reports";
 import { categoryBreakdown, categoryKeyForLabel, daysInMonth, matchesTransactionTags, previousMonths, spendingByMonth, summarizeBalances, summarizeCards, transactionCategoryKey, transactionTotals } from "../../lib/finance";
 import { formatAvailableMoney, formatDate, formatMoney, formatMonthName, formatPercent, formatShortMonth, formatSignedMoney } from "../../lib/format";
@@ -123,7 +124,7 @@ export function DashboardPage() {
       }}>Aplicar filtros</Button>
     </DialogActions>
   </>;
-  const consolidatedBalance = positions.length && positions.every(position => position.balanceCents !== null)
+  const consolidatedBalance = positions.length && !investments.some(position => position.possibleIncludedAccountIds?.length) && positions.every(position => position.balanceCents !== null)
     ? summarizeBalances(accountBalances(positions)).totalCents : null;
   const currentPoint = consolidatedBalance !== null && !evolution.partial && month >= currentMonth
     ? { month: currentMonth, cents: consolidatedBalance, hasUnmatchedTransfers: false } : undefined;
@@ -213,6 +214,7 @@ export function DashboardPage() {
         <p className="report-muted" role="status">Algumas conexões estão indisponíveis. Os totais podem estar incompletos.</p>
       )}
       {!!failedInvestments && <p className="report-muted" role="status">Alguns investimentos estão indisponíveis. O saldo consolidado pode estar incompleto.</p>}
+      <InvestmentOverlapNotice />
 
       <NetWorthSummary />
       <div className="dashboard-overview">

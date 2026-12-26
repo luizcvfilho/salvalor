@@ -74,7 +74,8 @@ def resources(connection, owner, today):
     if items:
         try:
             data = owner_snapshot(owner, items, connection)
-            failed = bool(data.get("failedConnections") or data.get("failedInvestments"))
+            failed = bool(data.get("failedConnections") or data.get("failedInvestments")
+                          or any(item.get("possibleIncludedAccountIds") for item in data.get("investments", [])))
             remote = net_worth_api.provider_components(data, today)
             for kind, key in (("account", "accounts"), ("investment", "investments")):
                 for item in data.get(key, []):

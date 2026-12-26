@@ -1,7 +1,7 @@
 """Validate goals, isolation, and resource allocations."""
 from datetime import date, datetime
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import psycopg
@@ -15,6 +15,21 @@ from tests import test_manual_ledger
 
 
 class GoalValidationTests(TestCase):
+    def test_unresolved_investment_overlap_blocks_goal_resources(self):
+        day = date(2025, 1, 1)
+        connection = Mock()
+        connection.execute.return_value.fetchall.return_value = [(uuid4(),)]
+        data = {"accounts": [{"id": "a", "name": "Account", "balanceCents": 10000, "asOf": day.isoformat()}],
+                "investments": [{"id": "i", "name": "Fund", "balanceCents": 9000, "asOf": day.isoformat(),
+                                 "possibleIncludedAccountIds": ["a"]}]}
+        with (patch("app.goal_api.owner_snapshot", return_value=data),
+              patch("app.net_worth_api.manual_components", return_value=[]),
+              patch("app.net_worth_api.apply_decisions", side_effect=lambda conn, owner, today, manual, remote: (manual, []))):
+            resources, incomplete = goal_api.resources(connection, uuid4(), day)
+        self.assertTrue(incomplete)
+        self.assertFalse(resources["provider-account:a"]["eligible"])
+        self.assertFalse(resources["provider-investment:i"]["eligible"])
+
     def test_strict_money_and_simulation_inputs(self):
         base = {"id": str(uuid4()), "name": "Goal", "targetCents": 100}
         for value in (True, 1.5, -1, 0, 100_000_000_000_001):

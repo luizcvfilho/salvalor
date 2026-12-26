@@ -64,6 +64,17 @@ class NetWorthTests(TestCase):
         data = {"cards": [{"id": "card", "name": "Card", "usedCents": 5000}]}
         self.assertIsNone(calculate(provider_components(data, DAY), DAY)["netWorthCents"])
 
+    def test_unresolved_provider_investment_overlap_blocks_net_worth(self):
+        data = {"accounts": [{"id": "a", "name": "Account", "balanceCents": 10000, "asOf": "2026-01-31"}],
+                "investments": [{"id": "i", "name": "Fund", "balanceCents": 9000, "asOf": "2026-01-30",
+                                 "possibleIncludedAccountIds": ["a"]}]}
+        self.assertIsNone(calculate(provider_components(data, DAY), DAY)["netWorthCents"])
+        data["investments"][0].pop("possibleIncludedAccountIds")
+        data["investments"][0]["includedInAccountId"] = "a"
+        self.assertEqual(calculate(provider_components(data, DAY), DAY)["netWorthCents"], 10000)
+        data["investments"][0].pop("includedInAccountId")
+        self.assertEqual(calculate(provider_components(data, DAY), DAY)["netWorthCents"], 19000)
+
     def test_provider_card_balance_is_an_estimate_with_reference_date(self):
         data = {"cards": [{"id": "card", "name": "Card", "debtEstimateCents": 12345, "debtEstimateAsOf": "2026-01-30"}]}
         result = calculate(provider_components(data, DAY), DAY)

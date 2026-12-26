@@ -15,6 +15,7 @@ export type ReportAccount = Omit<AccountBalance, "balanceCents"> & {
   id: string;
   name: string;
   balanceCents: number | null;
+  asOf?: string;
   includedAutomaticBalanceCents?: number | null;
   manual?: ManualAccount;
 };
@@ -23,6 +24,7 @@ export type ReportInvestment = ReportAccount & {
   asOf: string;
   manualInvestment?: boolean;
   includedInAccountId?: string;
+  possibleIncludedAccountIds?: string[];
   fund?: { lastTwelveMonthsRateBps: number | null };
 };
 export type ReconciliationCandidate = { entryId: string; counterpartId: string | null };

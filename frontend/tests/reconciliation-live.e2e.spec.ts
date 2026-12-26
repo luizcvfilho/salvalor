@@ -2,6 +2,31 @@ import { expect as baseExpect, test } from "@playwright/test";
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 
+test("requires a decision for a possible automatic investment overlap", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await request.post("http://127.0.0.1:8106/reset");
+  await request.post("http://127.0.0.1:8106/controls", { data: { reconciliationEnabled: true, overlapTesting: true } });
+  await page.goto("/acesso", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("E-mail").fill("browser-owner@category-e2e.example.test");
+  await page.getByLabel("Senha", { exact: true }).fill("salvalor-category-browser-tests-only-password");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name === "__Host-salvalor-session")).toBe(true);
+  await page.goto("/contas", { waitUntil: "domcontentloaded" });
+  const investments = page.getByRole("region", { name: "Investimentos", exact: true });
+  await expect(investments.getByText("Indisponível")).toBeVisible();
+  await page.getByRole("link", { name: /Revisar Fundo de teste/ }).click();
+  const composition = page.getByLabel("Este investimento já está incluído no saldo de uma conta?");
+  await expect(page.getByRole("button", { name: "Salvar composição" })).toBeDisabled();
+  await composition.selectOption("");
+  await page.getByRole("button", { name: "Salvar composição" }).click();
+  await expect(page.getByText("Composição salva.")).toBeVisible();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(composition).toHaveValue("");
+  await expect(page.getByText(/Este investimento pode já estar incluído/)).toHaveCount(0);
+  await page.getByRole("link", { name: /Voltar às contas/ }).click();
+  await expect(investments.locator("dl").filter({ hasText: "Saldo consolidado acompanhado" }).getByText(/R\$\s*1\.900,00/)).toBeVisible();
+});
+
 test("edits investment composition and confirms transfers from their respective details", async ({ page, request }) => {
   test.setTimeout(120_000);
   await request.post("http://127.0.0.1:8106/reset");

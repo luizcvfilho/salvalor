@@ -20,14 +20,21 @@ export function InvestmentDetail({ investment, portfolio = false }: { investment
   const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState<string>();
   const [status, setStatus] = useState<"saved" | "error">();
-  const savedAccount = investment.includedInAccountId ?? "";
+  const needsReview = Boolean(investment.possibleIncludedAccountIds?.length);
+  const savedAccount = needsReview ? "pending" : investment.includedInAccountId ?? "";
   const accountId = draft ?? savedAccount;
 
   return (
     <SectionCard id={portfolio ? `investimento-${investment.id}` : "detalhe-investimento"} className="report-narrow" title={portfolio ? investment.name : "Saldo do investimento"}
       description={`${investment.bank} · Open Finance${investment.balanceCents === null ? " · valor indisponível" : ` · Posição em ${formatNumericDate(investment.asOf)}`}`}>
       <ReportMetrics items={[{ label: "Saldo", value: formatAvailableMoney(investment.balanceCents) }]} />
+      {needsReview && <p className="report-muted" role="status">Este investimento pode já estar incluído no saldo de uma conta com aplicação automática. Confira os valores e as datas antes de confirmar.</p>}
+      {needsReview && accounts.filter(account => investment.possibleIncludedAccountIds?.includes(account.id)).map(account => <p className="report-muted" key={account.id}>
+        {account.bank} · {account.name}: {formatAvailableMoney(account.balanceCents)}{account.asOf ? ` · saldo em ${formatNumericDate(account.asOf)}` : " · data indisponível"}
+      </p>)}
+      {needsReview && investment.possibleIncludedAccountIds?.some(id => !accounts.some(account => account.id === id)) && <p className="report-muted">Uma conta vinculada anteriormente está indisponível. Verifique a conexão antes de escolher outra composição.</p>}
       {live && <form className="report-filters report-heading-filters" action={() => startTransition(async () => {
+        if (accountId === "pending") return;
         const saved = await saveInvestmentPosition(viewKey, { investmentId: investment.id, accountId: accountId || null });
         setStatus(saved ? "saved" : "error");
         if (saved) {
@@ -39,8 +46,9 @@ export function InvestmentDetail({ investment, portfolio = false }: { investment
             setDraft(event.target.value);
             setStatus(undefined);
           }}>
+            {needsReview && <option value="pending" disabled>Selecione uma opção</option>}
             <option value="">Posição separada</option>
-            {accounts.map(account => <option value={account.id} key={account.id}>Incluído em {account.bank} · {account.name}</option>)}
+            {accounts.map(account => <option value={account.id} key={account.id}>Incluído em {account.bank} · {account.name}{investment.possibleIncludedAccountIds?.includes(account.id) ? " · possível duplicação" : ""}</option>)}
           </NativeSelectField>
         <Button variant="outlined" className="report-button" type="submit" disabled={pending || accountId === savedAccount}>Salvar composição</Button>
       </form>}

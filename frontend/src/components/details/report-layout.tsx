@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useFinancialReports } from "../../data/financial-reports";
 import { optionValue, reportHref, type ReportQueryValues } from "../../lib/report-links";
+import { InvestmentOverlapNotice } from "./investment-overlap-notice";
 
 export function PageHeading({ title, description, controls }: { title: string; description?: string; controls?: ReactNode }) {
   return (
@@ -44,6 +45,7 @@ export function ReportLayout({ title, description, controls, dashboardMonth, das
       <PageHeading title={title} description={description} controls={controls} />
       {failedConnections > 0 && <p className="report-muted" role="status">Algumas conexões estão indisponíveis. Os totais podem estar incompletos.</p>}
       {!!failedInvestments && <p className="report-muted" role="status">Alguns investimentos estão indisponíveis. O saldo consolidado pode estar incompleto.</p>}
+      <InvestmentOverlapNotice />
       {categoryCatalogStale && <p className="report-muted" role="status">Não foi possível atualizar o catálogo de categorias. Suas escolhas foram preservadas e as categorias disponíveis continuam em uso.</p>}
       {children}
       <FinancialFooter live={live}>

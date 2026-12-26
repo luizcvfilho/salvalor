@@ -346,3 +346,17 @@ test("balance history includes manual investments only for months with reference
   expect(missing.description).toContain("1 de 2 posições");
   expect(missing.points.map(({ cents }) => cents)).toEqual([15000, 17000, 20000]);
 });
+
+test("withholds consolidated history for a possible automatic investment overlap", () => {
+  const data = {
+    asOf: "2026-12-15", cards: [], transactions: [], connectionCount: 1, failedConnections: 0,
+    accounts: [{ id: "account", bank: "Banco", name: "Conta", balanceCents: 10000 }],
+    investments: [{ id: "fund", bank: "Banco", name: "Fundo", balanceCents: 9000, asOf: "2026-12-14", possibleIncludedAccountIds: ["account"] }],
+    balanceSnapshots: [{ month: "2026-11", accounts: [{ id: "account", bank: "Banco", balanceCents: 10000 }, { id: "fund", bank: "Banco", balanceCents: 9000 }] }],
+  };
+  const reports = buildReports(data, true);
+  expect(reports.pendingInvestmentOverlaps).toHaveLength(1);
+  expect(reports.balanceHistory().points).toEqual([]);
+  expect(reports.balanceHistory().emptyMessage).toContain("Confirme");
+  expect(reports.balanceHistory(new Set(["Outro"])).emptyMessage).not.toContain("Confirme");
+});
