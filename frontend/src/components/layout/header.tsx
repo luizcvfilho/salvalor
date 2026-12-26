@@ -16,6 +16,7 @@ const sections = [
   { href: "/classificacoes", label: "Classificações", mobile: "Classificações", routes: ["/classificacoes", "/categorias", "/etiquetas"], icon: "classifications", tabs: "classificacoes" },
   { href: "/contas", label: "Contas", mobile: "Contas", routes: ["/contas", "/cartoes", "/conexoes", "/investimentos", "/patrimonio", "/metas"], icon: "accounts", tabs: "contas" },
   { href: "/simulador", label: "Simulador", mobile: "Simular", routes: ["/simulador"], icon: "calculator" },
+  { href: "/assistente", label: "Assistente", mobile: "Assistente", routes: ["/assistente"], icon: "assistant" },
 ] as const;
 
 const mobilePrimaryRoutes = ["/", "/lancamentos", "/gastos", "/contas"];
@@ -31,6 +32,7 @@ function Icon({ name }: { name: string }) {
     spending: <><path d="M12 3v9h9A9 9 0 1 1 12 3Z" /><path d="M15 3.55A8 8 0 0 1 20.45 9H15z" /></>,
     classifications: <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" />,
     accounts: <path d="m3 9 9-5 9 5v2H3zm0 11h18M6 11v6m4-6v6m4-6v6m4-6v6" />,
+    assistant: <><path d="M4 5h16v11H9l-5 4V5Z" /><path d="M8 10h8m-8 3h5" /></>,
     calculator: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8m-8 5h1m6 0h1m-8 4h1m6 0h1" /></>,
     more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
     chevron: <path d="m6 9 6 6 6-6" />,

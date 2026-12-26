@@ -1,0 +1,21 @@
+.root { position: fixed; right: 24px; bottom: 24px; z-index: 1000; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; font-family: inherit; }
+.launcher { display: flex; align-items: center; gap: 9px; border: 0; border-radius: 999px; background: #1b7952; color: white; padding: 13px 19px; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 8px 28px #10271b30; }
+.launcher span:first-child { font-size: 20px; line-height: 1; }
+.panel { width: min(380px, calc(100vw - 32px)); height: min(520px, calc(100dvh - 150px)); min-height: 280px; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line, #dce5df); border-radius: 20px; background: var(--surface, #fff); color: var(--ink, #222d28); box-shadow: 0 18px 55px #10271b30; }
+.header { display: flex; align-items: center; gap: 10px; padding: 16px; border-bottom: 1px solid var(--line, #e5ebe7); }
+.avatar { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 12px; background: #e2f3e9; color: #19744e; font-size: 20px; }
+.heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.heading span { color: #78877e; font-size: 12px; }
+.iconButton { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 21px; text-decoration: none; cursor: pointer; }
+.iconButton:hover { background: #80808018; }
+.messages { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 10px; overflow-y: auto; padding: 18px 16px; }
+.empty { margin: 0; color: #78877e; font-size: 14px; }
+.userMessage, .assistantMessage { max-width: 88%; padding: 11px 13px; border-radius: 14px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistantMessage { background: #80808014; }
+.userMessage { align-self: flex-end; background: #1b7952; color: white; }
+.form { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--line, #e5ebe7); }
+.form input { min-width: 0; flex: 1; border: 1px solid var(--line, #dce5df); border-radius: 10px; padding: 10px 12px; background: transparent; color: inherit; font: inherit; font-size: 14px; }
+.form button { width: 40px; border: 0; border-radius: 10px; background: #1b7952; color: white; font-size: 20px; cursor: pointer; }
+.form button:disabled { opacity: .45; cursor: default; }
+.root :focus-visible { outline: 2px solid #40a675; outline-offset: 2px; }
+@media (max-width: 600px) { .root { right: 16px; bottom: 88px; } .panel { height: min(480px, calc(100dvh - 190px)); } }
