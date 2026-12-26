@@ -24,7 +24,7 @@ class BudgetInputTests(TestCase):
                 budget_api.Budget(**{**base, "limitCents": value})
 
 
-@skipUnless(DATABASE_URL, "Set BALSAVE_TEST_DATABASE_URL to a migrated isolated database.")
+@skipUnless(DATABASE_URL, "Set SALVALOR_TEST_DATABASE_URL to a migrated isolated database.")
 class BudgetIntegrationTests(TestCase):
     setUp = test_manual_ledger.ManualLedgerTests.setUp
     make_session = test_manual_ledger.ManualLedgerTests.make_session
@@ -33,7 +33,7 @@ class BudgetIntegrationTests(TestCase):
 
     def clean_users(self):
         with psycopg.connect(DATABASE_URL) as connection:
-            connection.execute("DELETE FROM balsave.budgets WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.budgets WHERE user_id = ANY(%s)", (self.users,))
         test_manual_ledger.ManualLedgerTests.clean_users(self)
 
     def rows(self, month, owner=None):

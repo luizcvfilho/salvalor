@@ -19,7 +19,7 @@ export function SessionViewProvider({ viewKey, sync, children }: { viewKey: stri
       if (event.persisted) reload();
     }
 
-    const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("balsave-session-view") : undefined;
+    const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("salvalor-session-view") : undefined;
     if (channel) {
       channel.onmessage = ({ data }) => {
         if (data !== viewKey) reload();

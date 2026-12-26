@@ -5,7 +5,7 @@ import { optionValue, reportHref, type ReportQueryValues } from "../../lib/repor
 
 export function PageHeading({ title, description, controls }: { title: string; description?: string; controls?: ReactNode }) {
   return (
-    <header className="balsave-page-heading">
+    <header className="salvalor-page-heading">
       <div>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
@@ -20,7 +20,7 @@ export function FinancialFooter({ live, children }: {
   children?: ReactNode;
 }) {
   if (live && !children) return null;
-  return <footer className="balsave-financial-footer">
+  return <footer className="salvalor-financial-footer">
     {!live && <span>Dados fictícios</span>}
     {children}
   </footer>;
@@ -39,7 +39,7 @@ export function ReportLayout({ title, description, controls, dashboardMonth, das
   const { live, planningMonths, failedConnections, failedInvestments, categoryCatalogStale } = useFinancialReports();
   const month = optionValue(dashboardMonth, planningMonths);
   return (
-    <main className="balsave-shell report-layout">
+    <main className="salvalor-shell report-layout">
       {back && <Link href={back.href} className="report-link report-back">← {back.label}</Link>}
       <PageHeading title={title} description={description} controls={controls} />
       {failedConnections > 0 && <p className="report-muted" role="status">Algumas conexões estão indisponíveis. Os totais podem estar incompletos.</p>}

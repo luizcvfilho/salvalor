@@ -9,8 +9,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("ALTER TABLE balsave.transactions ADD COLUMN category_unclassified boolean NOT NULL DEFAULT false")
+    op.execute("ALTER TABLE salvalor.transactions ADD COLUMN category_unclassified boolean NOT NULL DEFAULT false")
 
 
 def downgrade() -> None:
-    op.execute("ALTER TABLE balsave.transactions DROP COLUMN category_unclassified")
+    op.execute("ALTER TABLE salvalor.transactions DROP COLUMN category_unclassified")

@@ -15,8 +15,8 @@ async function hasTrustedOrigin() {
 }
 
 function sessionViewKey(sessionId: string) {
-  return createHmac("sha256", process.env.BALSAVE_AUTH_SECRET ?? "")
-    .update(`balsave/session-view/${sessionId}`).digest("hex");
+  return createHmac("sha256", process.env.SALVALOR_AUTH_SECRET ?? "")
+    .update(`salvalor/session-view/${sessionId}`).digest("hex");
 }
 
 function matchesSessionView(sessionId: string, viewKey: string | null | undefined) {
@@ -30,16 +30,16 @@ async function backendRequest(path: string, method: "GET" | "POST", options: {
   clientIp?: string | null;
   allowDemo?: boolean;
 } = {}) {
-  const secret = process.env.BALSAVE_AUTH_SECRET ?? "";
+  const secret = process.env.SALVALOR_AUTH_SECRET ?? "";
   if (Buffer.byteLength(secret) < 32 && (secret || !options.allowDemo)) return;
 
-  const origin = process.env.BALSAVE_BACKEND_URL ?? "http://127.0.0.1:8000";
+  const origin = process.env.SALVALOR_BACKEND_URL ?? "http://127.0.0.1:8000";
   try {
     const requestHeaders = new Headers();
-    if (secret) requestHeaders.set("X-Balsave-Internal", secret);
+    if (secret) requestHeaders.set("X-SalValor-Internal", secret);
     if (options.sessionId) requestHeaders.set("Authorization", `Bearer ${options.sessionId}`);
     if (options.payload) requestHeaders.set("Content-Type", "application/json");
-    if (options.clientIp) requestHeaders.set("X-Balsave-Client-IP", options.clientIp);
+    if (options.clientIp) requestHeaders.set("X-SalValor-Client-IP", options.clientIp);
     return await fetch(`${origin}/_internal/${path}`, {
       method,
       headers: requestHeaders,
@@ -72,7 +72,7 @@ export const sessionView = cache(async (): Promise<SessionView> => {
 });
 
 export async function simulatorRequest(payload: object) {
-  if (!process.env.BALSAVE_AUTH_SECRET) return backendRequest("simulator", "POST", { payload, allowDemo: true });
+  if (!process.env.SALVALOR_AUTH_SECRET) return backendRequest("simulator", "POST", { payload, allowDemo: true });
   if (!authEnabled()) return;
   if (!await hasTrustedOrigin()) return new Response(null, { status: 403 });
   const sessionId = await currentSessionId();
@@ -92,7 +92,7 @@ export async function sendCredentials(mode: "login" | "register", credentials: {
   const { email, password, name } = credentials;
   const attempt = await backendRequest("auth/attempt", "POST", {
     payload: { mode, email },
-    clientIp: requestHeaders.get("x-balsave-client-ip"),
+    clientIp: requestHeaders.get("x-salvalor-client-ip"),
   });
   if (!attempt?.ok) return attempt?.status ?? 503;
 

@@ -1,4 +1,4 @@
-# Balsave visual identity proposal
+# SalValor visual identity proposal
 
 Open `index.html` in a browser. The prototype uses sample data and bundled fonts. It has no network or build dependencies. The top-right control switches themes. The “Identidade visual” screen contains the color palette, logo downloads, navigation map, and product references.
 

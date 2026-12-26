@@ -24,7 +24,7 @@ export function ReportSelect({ label, value, options, onChange, disabled, varian
   const id = useId();
   const ready = useControlReady();
   const field = (
-    <div className={`balsave-picker report-picker${variant ? ` balsave-picker-${variant}` : ""}`}>
+    <div className={`salvalor-picker report-picker${variant ? ` salvalor-picker-${variant}` : ""}`}>
       {variant === "period" && (
         <svg className="report-period-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" />
@@ -74,7 +74,7 @@ export function ReportMultiSelect({ label, placeholder, selectionLabel = label, 
   const id = useId();
   const ready = useControlReady();
   const field = (
-    <div className="balsave-picker balsave-picker-compact report-picker">
+    <div className="salvalor-picker salvalor-picker-compact report-picker">
       <Select<string[]>
         variant="standard"
         disableUnderline
@@ -194,7 +194,7 @@ export function SearchField({ value, onChange, compact = false }: {
   const ready = useControlReady();
   const id = useId();
   return (
-    <div className={compact ? "balsave-picker-search" : "report-field report-search"}>
+    <div className={compact ? "salvalor-picker-search" : "report-field report-search"}>
       <label htmlFor={id} className={compact ? "sr-only" : undefined}>Buscar lançamentos</label>
       {compact && (
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">

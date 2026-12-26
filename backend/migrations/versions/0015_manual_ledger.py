@@ -10,7 +10,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
-        ALTER TABLE balsave.accounts
+        ALTER TABLE salvalor.accounts
             ADD COLUMN opening_balance_on date,
             ADD COLUMN closing_day smallint,
             ADD COLUMN due_day smallint,
@@ -24,9 +24,9 @@ def upgrade() -> None:
                 payment_account_id IS NULL OR (kind = 'credit_card' AND payment_account_id <> id)
             ),
             ADD CONSTRAINT accounts_payment_owner_fkey FOREIGN KEY (user_id, payment_account_id)
-                REFERENCES balsave.accounts (user_id, id);
+                REFERENCES salvalor.accounts (user_id, id);
 
-        ALTER TABLE balsave.transactions
+        ALTER TABLE salvalor.transactions
             ADD COLUMN manual_counterpart_of uuid,
             ADD COLUMN invoice_due_on date,
             ADD CONSTRAINT transactions_manual_counterpart_key UNIQUE (user_id, manual_counterpart_of),
@@ -35,19 +35,19 @@ def upgrade() -> None:
                     AND kind = 'transfer' AND direction = 'credit')
             ),
             ADD CONSTRAINT transactions_manual_counterpart_fkey FOREIGN KEY (user_id, manual_counterpart_of)
-                REFERENCES balsave.transactions (user_id, id),
+                REFERENCES salvalor.transactions (user_id, id),
             ADD CONSTRAINT transactions_invoice_due_valid CHECK (
                 invoice_due_on IS NULL OR (external_id IS NULL AND kind = 'expense' AND invoice_due_on >= occurred_on)
             );
 
-        CREATE INDEX transactions_account_date_idx ON balsave.transactions (user_id, account_id, occurred_on);
+        CREATE INDEX transactions_account_date_idx ON salvalor.transactions (user_id, account_id, occurred_on);
     """)
 
 
 def downgrade() -> None:
     op.execute("""
-        DROP INDEX balsave.transactions_account_date_idx;
-        ALTER TABLE balsave.transactions DROP COLUMN manual_counterpart_of, DROP COLUMN invoice_due_on;
-        ALTER TABLE balsave.accounts DROP COLUMN opening_balance_on, DROP COLUMN closing_day,
+        DROP INDEX salvalor.transactions_account_date_idx;
+        ALTER TABLE salvalor.transactions DROP COLUMN manual_counterpart_of, DROP COLUMN invoice_due_on;
+        ALTER TABLE salvalor.accounts DROP COLUMN opening_balance_on, DROP COLUMN closing_day,
             DROP COLUMN due_day, DROP COLUMN payment_account_id;
     """)

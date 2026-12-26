@@ -10,7 +10,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
-        ALTER TABLE balsave.accounts
+        ALTER TABLE salvalor.accounts
             ADD COLUMN institution text NOT NULL DEFAULT '',
             ADD COLUMN opening_balance_cents bigint NOT NULL DEFAULT 0,
             ADD COLUMN limit_cents bigint,
@@ -23,6 +23,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("""
-        ALTER TABLE balsave.accounts DROP COLUMN institution, DROP COLUMN opening_balance_cents,
+        ALTER TABLE salvalor.accounts DROP COLUMN institution, DROP COLUMN opening_balance_cents,
             DROP COLUMN limit_cents, DROP COLUMN last_four, DROP COLUMN archived_at;
     """)

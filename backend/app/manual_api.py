@@ -106,7 +106,7 @@ class MovementInput(LedgerInput):
 def manual_status(owner: UUID = Depends(auth.require_user)):
     try:
         with database.connect() as connection:
-            active, = connection.execute("""SELECT EXISTS (SELECT 1 FROM balsave.accounts
+            active, = connection.execute("""SELECT EXISTS (SELECT 1 FROM salvalor.accounts
                 WHERE user_id = %s AND provider IS NULL AND currency = 'BRL' AND archived_at IS NULL)""", (owner,)).fetchone()
     except (KeyError, psycopg.Error):
         raise HTTPException(status_code=503, detail="Could not check manual accounts") from None

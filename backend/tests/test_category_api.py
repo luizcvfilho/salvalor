@@ -17,8 +17,8 @@ from app import category_rule_api, database, pluggy, pluggy_preview as preview
 from app.link_login_email import link_email
 from app.main import app
 
-DATABASE_URL = os.getenv("BALSAVE_TEST_DATABASE_URL")
-INTERNAL_SECRET = "balsave-internal-category-tests-only-secret"
+DATABASE_URL = os.getenv("SALVALOR_TEST_DATABASE_URL")
+INTERNAL_SECRET = "salvalor-internal-category-tests-only-secret"
 ACCOUNT = str(UUID(int=801))
 ENTRY = f"{ACCOUNT}.{UUID(int=802)}"
 TRANSFER = f"{ACCOUNT}.{UUID(int=803)}"
@@ -39,7 +39,7 @@ def asgi_request(method, path, payload=None, *, authorization="", secret=INTERNA
         "scheme": "http", "path": f"/_internal/{path}", "raw_path": f"/_internal/{path}".encode(),
         "query_string": b"", "root_path": "", "server": ("test", 80), "client": ("test", 1),
         "headers": [(b"content-type", b"application/json"), (b"authorization", authorization.encode()),
-                    (b"x-balsave-internal", secret.encode()), (b"x-balsave-client-ip", ip.encode())],
+                    (b"x-salvalor-internal", secret.encode()), (b"x-salvalor-client-ip", ip.encode())],
     }
     asyncio.run(app(scope, receive, send))
     status = next(message["status"] for message in messages if message["type"] == "http.response.start")
@@ -47,7 +47,7 @@ def asgi_request(method, path, payload=None, *, authorization="", secret=INTERNA
     return status, json.loads(content) if content else None
 
 
-@skipUnless(DATABASE_URL, "Set BALSAVE_TEST_DATABASE_URL to a migrated isolated database.")
+@skipUnless(DATABASE_URL, "Set SALVALOR_TEST_DATABASE_URL to a migrated isolated database.")
 class CategoryApiTests(TestCase):
     def setUp(self):
         self.users = []
@@ -58,7 +58,7 @@ class CategoryApiTests(TestCase):
         self.other_items = (uuid4(),)
         self.ip = f"2001:db8:{uuid4().hex[:4]}:{uuid4().hex[:4]}::1"
         patches = [
-            patch.dict(os.environ, {"BALSAVE_AUTH_SECRET": INTERNAL_SECRET}),
+            patch.dict(os.environ, {"SALVALOR_AUTH_SECRET": INTERNAL_SECRET}),
             patch.object(database, "connect", side_effect=self.app_connection),
             patch.object(preview, "api_key", return_value="test"),
             patch.object(preview.category_catalog, "load_catalog", return_value=({}, False)),
@@ -73,13 +73,13 @@ class CategoryApiTests(TestCase):
         self.foreign_category = self.create("Foreign category", token=self.other_token)["id"]
         with psycopg.connect(DATABASE_URL) as connection:
             for owner, items in ((self.owner, self.items), (self.other, self.other_items)):
-                connection.execute("INSERT INTO balsave.pluggy_connections (item_id, user_id) VALUES (%s, %s)", (items[0], owner))
+                connection.execute("INSERT INTO salvalor.pluggy_connections (item_id, user_id) VALUES (%s, %s)", (items[0], owner))
 
     def create_identity(self):
         email = f"{uuid4().hex}@api-tests.example.test"
         with psycopg.connect(DATABASE_URL) as connection:
             identity, owner = connection.execute(
-                'INSERT INTO balsave_identity."user" (name, email) VALUES (%s, %s) RETURNING id, owner_id',
+                'INSERT INTO salvalor_identity."user" (name, email) VALUES (%s, %s) RETURNING id, owner_id',
                 ("API test owner", email),
             ).fetchone()
         self.users.append(owner)
@@ -89,9 +89,9 @@ class CategoryApiTests(TestCase):
         with psycopg.connect(DATABASE_URL) as connection:
             return connection.execute(
                 """
-                INSERT INTO balsave_identity.session ("userId", token, "expiresAt")
+                INSERT INTO salvalor_identity.session ("userId", token, "expiresAt")
                 SELECT id, %s, now() + interval '8 hours'
-                FROM balsave_identity."user" WHERE owner_id = %s
+                FROM salvalor_identity."user" WHERE owner_id = %s
                 RETURNING id
                 """,
                 (uuid4().hex, owner),
@@ -104,22 +104,22 @@ class CategoryApiTests(TestCase):
 
     def app_connection(self):
         connection = psycopg.connect(DATABASE_URL)
-        connection.execute("SET ROLE balsave_app")
+        connection.execute("SET ROLE salvalor_app")
         return connection
 
     def clean_users(self):
         with psycopg.connect(DATABASE_URL) as connection:
             for owner in self.users:
-                connection.execute('DELETE FROM balsave_identity."user" WHERE owner_id = %s', (owner,))
-                connection.execute("DELETE FROM balsave.pluggy_connections WHERE user_id=%s", (owner,))
-                connection.execute("DELETE FROM balsave.reconciliation_decisions WHERE user_id=%s", (owner,))
-                connection.execute("DELETE FROM balsave.investment_account_links WHERE user_id=%s", (owner,))
-                connection.execute("DELETE FROM balsave.category_rules WHERE user_id=%s", (owner,))
-                connection.execute("DELETE FROM balsave.transaction_category_assignments WHERE user_id=%s", (owner,))
-                connection.execute("DELETE FROM balsave.transaction_tags WHERE user_id=%s", (owner,))
-                connection.execute("DELETE FROM balsave.tags WHERE user_id=%s", (owner,))
-                connection.execute("DELETE FROM balsave.categories WHERE user_id=%s", (owner,))
-                connection.execute("DELETE FROM balsave.users WHERE id=%s", (owner,))
+                connection.execute('DELETE FROM salvalor_identity."user" WHERE owner_id = %s', (owner,))
+                connection.execute("DELETE FROM salvalor.pluggy_connections WHERE user_id=%s", (owner,))
+                connection.execute("DELETE FROM salvalor.reconciliation_decisions WHERE user_id=%s", (owner,))
+                connection.execute("DELETE FROM salvalor.investment_account_links WHERE user_id=%s", (owner,))
+                connection.execute("DELETE FROM salvalor.category_rules WHERE user_id=%s", (owner,))
+                connection.execute("DELETE FROM salvalor.transaction_category_assignments WHERE user_id=%s", (owner,))
+                connection.execute("DELETE FROM salvalor.transaction_tags WHERE user_id=%s", (owner,))
+                connection.execute("DELETE FROM salvalor.tags WHERE user_id=%s", (owner,))
+                connection.execute("DELETE FROM salvalor.categories WHERE user_id=%s", (owner,))
+                connection.execute("DELETE FROM salvalor.users WHERE id=%s", (owner,))
 
     def facts(self, items=None):
         if items == self.other_items:
@@ -168,10 +168,10 @@ class CategoryApiTests(TestCase):
         self.assertEqual(self.request("GET", "categories", token=expiring)[0], 200)
         with psycopg.connect(DATABASE_URL) as connection:
             connection.execute(
-                """UPDATE balsave_identity.session SET "expiresAt" = now() - interval '1 second' WHERE id = %s""",
+                """UPDATE salvalor_identity.session SET "expiresAt" = now() - interval '1 second' WHERE id = %s""",
                 (expiring,),
             )
-            connection.execute("DELETE FROM balsave_identity.session WHERE id = %s", (self.token,))
+            connection.execute("DELETE FROM salvalor_identity.session WHERE id = %s", (self.token,))
         self.assertEqual(self.request("GET", "categories", token=expiring)[0], 401)
         self.assertEqual(self.request("GET", "categories")[0], 401)
         self.assertEqual(self.request("GET", "categories", token=self.other_token)[0], 200)
@@ -193,19 +193,19 @@ class CategoryApiTests(TestCase):
             with self.assertRaises(psycopg.errors.InsufficientPrivilege), connection.transaction():
                 link_email(connection, email, username=username)
             for query in (
-                'SELECT email FROM balsave_identity."user"',
-                'SELECT token FROM balsave_identity.session',
-                'SELECT password FROM balsave_identity.account',
+                'SELECT email FROM salvalor_identity."user"',
+                'SELECT token FROM salvalor_identity.session',
+                'SELECT password FROM salvalor_identity.account',
             ):
                 with self.assertRaises(psycopg.errors.InsufficientPrivilege), connection.transaction():
                     connection.execute(query)
 
         with psycopg.connect(DATABASE_URL) as connection, connection.transaction(force_rollback=True):
-            legacy_owner = connection.execute("SELECT user_id FROM balsave.preview_owner").fetchone()[0]
+            legacy_owner = connection.execute("SELECT user_id FROM salvalor.preview_owner").fetchone()[0]
             item = uuid4()
-            connection.execute("INSERT INTO balsave.pluggy_connections (item_id, user_id) VALUES (%s, %s)", (item, legacy_owner))
+            connection.execute("INSERT INTO salvalor.pluggy_connections (item_id, user_id) VALUES (%s, %s)", (item, legacy_owner))
             connection.execute(
-                "INSERT INTO balsave.auth_credentials (user_id, username, password_hash) VALUES (%s, %s, %s)",
+                "INSERT INTO salvalor.auth_credentials (user_id, username, password_hash) VALUES (%s, %s, %s)",
                 (legacy_owner, username, password_hash),
             )
             with self.assertRaises(psycopg.errors.UniqueViolation), connection.transaction():
@@ -215,9 +215,9 @@ class CategoryApiTests(TestCase):
             self.assertEqual(connection.execute(
                 """
                 SELECT account.password
-                FROM balsave_identity.account AS account
-                JOIN balsave_identity."user" AS identity ON account."userId" = identity.id
-                JOIN balsave.pluggy_connections AS pluggy ON pluggy.user_id = identity.owner_id
+                FROM salvalor_identity.account AS account
+                JOIN salvalor_identity."user" AS identity ON account."userId" = identity.id
+                JOIN salvalor.pluggy_connections AS pluggy ON pluggy.user_id = identity.owner_id
                 WHERE pluggy.item_id = %s AND identity.email = %s
                 """,
                 (item, email),
@@ -244,12 +244,12 @@ class CategoryApiTests(TestCase):
 
         with psycopg.connect(DATABASE_URL) as connection:
             connection.execute(
-                "INSERT INTO balsave.reconciliation_decisions (user_id, entry_id, fingerprint) VALUES (%s, %s, %s)",
+                "INSERT INTO salvalor.reconciliation_decisions (user_id, entry_id, fingerprint) VALUES (%s, %s, %s)",
                 (self.owner, ENTRY, "0" * 64),
             )
         self.assertEqual(self.request("POST", "reconciliation", {"entryId": ENTRY, "remove": True}, token=self.other_token)[0], 200)
         with psycopg.connect(DATABASE_URL) as connection:
-            self.assertTrue(connection.execute("SELECT 1 FROM balsave.reconciliation_decisions WHERE user_id = %s AND entry_id = %s", (self.owner, ENTRY)).fetchone())
+            self.assertTrue(connection.execute("SELECT 1 FROM salvalor.reconciliation_decisions WHERE user_id = %s AND entry_id = %s", (self.owner, ENTRY)).fetchone())
 
     def test_pluggy_token_and_connection_registration_use_session_owner(self):
         with patch.object(pluggy, "request", return_value={"accessToken": "widget-token"}) as provider:
@@ -366,7 +366,7 @@ class CategoryApiTests(TestCase):
         legacy = self.create("Legada")["id"]
         with psycopg.connect(DATABASE_URL) as connection:
             connection.execute(
-                "INSERT INTO balsave.transaction_category_assignments (user_id, entry_id, category_id) VALUES (%s, %s, %s)",
+                "INSERT INTO salvalor.transaction_category_assignments (user_id, entry_id, category_id) VALUES (%s, %s, %s)",
                 (self.owner, ENTRY, legacy),
             )
         self.assertEqual(self.request("POST", "category-delete", {"categoryId": legacy})[0], 200)

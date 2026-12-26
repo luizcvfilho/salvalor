@@ -9,16 +9,16 @@ from app import category_store
 from app.categorization import DEFAULT_CATEGORIES
 
 
-DATABASE_URL = os.getenv("BALSAVE_TEST_DATABASE_URL")
+DATABASE_URL = os.getenv("SALVALOR_TEST_DATABASE_URL")
 
 
-@skipUnless(DATABASE_URL, "Set BALSAVE_TEST_DATABASE_URL to a migrated test database.")
+@skipUnless(DATABASE_URL, "Set SALVALOR_TEST_DATABASE_URL to a migrated test database.")
 class CategoryStoreTests(TestCase):
     def setUp(self):
         self.db = psycopg.connect(DATABASE_URL)
         self.addCleanup(self.db.close)
-        self.owner = self.db.execute("INSERT INTO balsave.users DEFAULT VALUES RETURNING id").fetchone()[0]
-        self.other = self.db.execute("INSERT INTO balsave.users DEFAULT VALUES RETURNING id").fetchone()[0]
+        self.owner = self.db.execute("INSERT INTO salvalor.users DEFAULT VALUES RETURNING id").fetchone()[0]
+        self.other = self.db.execute("INSERT INTO salvalor.users DEFAULT VALUES RETURNING id").fetchone()[0]
         self.entry_id = f"{uuid4()}.{uuid4()}"
 
     def test_default_seeds_are_idempotent_and_preserve_renames_and_archiving(self):
@@ -37,7 +37,7 @@ class CategoryStoreTests(TestCase):
 
     def test_seeding_adopts_matching_legacy_category_without_deleting_duplicate_rows(self):
         ids = [self.db.execute(
-            "INSERT INTO balsave.categories (user_id, name) VALUES (%s, 'Alimentação') RETURNING id", (self.owner,),
+            "INSERT INTO salvalor.categories (user_id, name) VALUES (%s, 'Alimentação') RETURNING id", (self.owner,),
         ).fetchone()[0] for _ in range(2)]
         categories = category_store.ensure_default_categories(self.db, self.owner)
         self.assertEqual(len(categories), len(DEFAULT_CATEGORIES) + 1)
@@ -82,7 +82,7 @@ class CategoryStoreTests(TestCase):
             category_store.set_assignment(self.db, self.other, self.entry_id, UUID(category["id"]))
         with self.assertRaises(ForeignKeyViolation), self.db.transaction():
             self.db.execute(
-                "INSERT INTO balsave.transaction_category_assignments (user_id, entry_id, category_id) VALUES (%s, %s, %s)",
+                "INSERT INTO salvalor.transaction_category_assignments (user_id, entry_id, category_id) VALUES (%s, %s, %s)",
                 (self.other, self.entry_id, category["id"]),
             )
         with self.assertRaises(ValueError):
@@ -105,9 +105,9 @@ class CategoryStoreTests(TestCase):
 
     def test_application_role_can_manage_preferences_without_user_update_privileges(self):
         with self.db.transaction():
-            self.db.execute("SET LOCAL ROLE balsave_app")
+            self.db.execute("SET LOCAL ROLE salvalor_app")
             self.assertFalse(self.db.execute(
-                "SELECT has_table_privilege(current_user, 'balsave.users', 'UPDATE')",
+                "SELECT has_table_privilege(current_user, 'salvalor.users', 'UPDATE')",
             ).fetchone()[0])
             categories = category_store.ensure_default_categories(self.db, self.owner)
             self.assertEqual(len(categories), len(DEFAULT_CATEGORIES))
@@ -129,6 +129,6 @@ class CategoryStoreTests(TestCase):
     def delete_committed_fixture(self):
         self.db.rollback()
         with self.db.transaction():
-            self.db.execute("DELETE FROM balsave.transaction_category_assignments WHERE user_id IN (%s, %s)", (self.owner, self.other))
-            self.db.execute("DELETE FROM balsave.categories WHERE user_id IN (%s, %s)", (self.owner, self.other))
-            self.db.execute("DELETE FROM balsave.users WHERE id IN (%s, %s)", (self.owner, self.other))
+            self.db.execute("DELETE FROM salvalor.transaction_category_assignments WHERE user_id IN (%s, %s)", (self.owner, self.other))
+            self.db.execute("DELETE FROM salvalor.categories WHERE user_id IN (%s, %s)", (self.owner, self.other))
+            self.db.execute("DELETE FROM salvalor.users WHERE id IN (%s, %s)", (self.owner, self.other))

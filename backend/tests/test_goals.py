@@ -52,7 +52,7 @@ class GoalValidationTests(TestCase):
         self.assertEqual(result["manual-account:y"]["amountCents"], 1)
 
 
-@skipUnless(test_manual_ledger.DATABASE_URL, "Set BALSAVE_TEST_DATABASE_URL to a migrated isolated database.")
+@skipUnless(test_manual_ledger.DATABASE_URL, "Set SALVALOR_TEST_DATABASE_URL to a migrated isolated database.")
 class GoalsIntegrationTests(TestCase):
     setUp = test_manual_ledger.ManualLedgerTests.setUp
     make_session = test_manual_ledger.ManualLedgerTests.make_session
@@ -64,10 +64,10 @@ class GoalsIntegrationTests(TestCase):
 
     def clean_users(self):
         with psycopg.connect(test_manual_ledger.DATABASE_URL) as connection:
-            connection.execute("DELETE FROM balsave.investment_prices WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.investment_movements WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.investment_assets WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.goals WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.investment_prices WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.investment_movements WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.investment_assets WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.goals WHERE user_id = ANY(%s)", (self.users,))
         test_manual_ledger.ManualLedgerTests.clean_users(self)
 
     def test_allocations_are_isolated_and_cannot_exceed_balance(self):
@@ -117,7 +117,7 @@ class GoalsIntegrationTests(TestCase):
         def insert_after_resource_read(connection, owner, day):
             result = original(connection, owner, day)
             with psycopg.connect(test_manual_ledger.DATABASE_URL) as other:
-                other.execute("INSERT INTO balsave.goals (user_id,id,name,target_cents) VALUES (%s,%s,%s,%s)",
+                other.execute("INSERT INTO salvalor.goals (user_id,id,name,target_cents) VALUES (%s,%s,%s,%s)",
                               (owner, goal_id, "Concurrent goal", 100))
             return result
         with patch("app.goal_api.resources", side_effect=insert_after_resource_read):
@@ -128,7 +128,7 @@ class GoalsIntegrationTests(TestCase):
         day = datetime.now(REPORT_TIMEZONE).date()
         connection, account, included, investment, goal = (uuid4() for _ in range(5))
         with psycopg.connect(test_manual_ledger.DATABASE_URL) as db:
-            db.execute("INSERT INTO balsave.pluggy_connections (user_id,item_id) VALUES (%s,%s)", (self.owner, connection))
+            db.execute("INSERT INTO salvalor.pluggy_connections (user_id,item_id) VALUES (%s,%s)", (self.owner, connection))
         data = {"accounts": [{"id": str(account), "name": "Bank", "bank": "Institution A", "balanceCents": 10000, "asOf": day.isoformat(), "_balanceValuedOn": day.isoformat()}],
                 "investments": [{"id": str(included), "name": "Included", "balanceCents": 3000, "asOf": day.isoformat(), "includedInAccountId": str(account)},
                                 {"id": str(investment), "name": "Fund", "balanceCents": 5000, "asOf": "2024-01-03"}],
@@ -168,7 +168,7 @@ class GoalsIntegrationTests(TestCase):
         manual = f"manual-account:{account}"
         provider = f"provider-account:{provider_id}"
         with psycopg.connect(test_manual_ledger.DATABASE_URL) as db:
-            db.execute("INSERT INTO balsave.pluggy_connections (user_id,item_id) VALUES (%s,%s)", (self.owner, connection))
+            db.execute("INSERT INTO salvalor.pluggy_connections (user_id,item_id) VALUES (%s,%s)", (self.owner, connection))
         data = {"accounts": [{"id": str(provider_id), "name": "Bank", "balanceCents": 10000, "asOf": day.isoformat()}],
                 "investments": [], "cards": [], "failedConnections": 0, "failedInvestments": 0}
         allocation = {"goalId": str(goal), "resourceId": provider, "amountCents": 10000}
@@ -177,7 +177,7 @@ class GoalsIntegrationTests(TestCase):
             self.assertIsNone(result["summary"]["totalCents"])
             self.assertEqual(self.request("goals/allocation", allocation)[0], 409)
             with psycopg.connect(test_manual_ledger.DATABASE_URL) as db:
-                db.execute("INSERT INTO balsave.net_worth_overlap_decisions (user_id,manual_id,provider_id,effective_on,decision) VALUES (%s,%s,%s,%s,'duplicate')", (self.owner, manual, provider, day))
+                db.execute("INSERT INTO salvalor.net_worth_overlap_decisions (user_id,manual_id,provider_id,effective_on,decision) VALUES (%s,%s,%s,%s,'duplicate')", (self.owner, manual, provider, day))
             self.assertEqual(self.request("goals/allocation", {**allocation, "resourceId": manual})[0], 409)
             self.assertEqual(self.request("goals/allocation", allocation)[0], 200)
             result = self.request("goals")[1]
@@ -186,4 +186,4 @@ class GoalsIntegrationTests(TestCase):
             self.assertEqual(result["summary"]["totalCents"], 10000)
             self.assertEqual(result["summary"]["availableCents"], 0)
         with psycopg.connect(test_manual_ledger.DATABASE_URL) as db:
-            db.execute("DELETE FROM balsave.net_worth_overlap_decisions WHERE user_id=%s", (self.owner,))
+            db.execute("DELETE FROM salvalor.net_worth_overlap_decisions WHERE user_id=%s", (self.owner,))

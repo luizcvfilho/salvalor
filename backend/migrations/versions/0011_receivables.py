@@ -9,8 +9,8 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute(r"""
-        CREATE TABLE balsave.receivable_expectations (
-            user_id uuid NOT NULL REFERENCES balsave.users (id),
+        CREATE TABLE salvalor.receivable_expectations (
+            user_id uuid NOT NULL REFERENCES salvalor.users (id),
             expense_id text NOT NULL,
             id uuid NOT NULL,
             name text NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
@@ -18,20 +18,20 @@ def upgrade() -> None:
             PRIMARY KEY (user_id, id),
             UNIQUE (user_id, expense_id, id)
         );
-        CREATE TABLE balsave.receivable_receipts (
-            user_id uuid NOT NULL REFERENCES balsave.users (id),
+        CREATE TABLE salvalor.receivable_receipts (
+            user_id uuid NOT NULL REFERENCES salvalor.users (id),
             expense_id text NOT NULL,
             credit_id text NOT NULL,
             expectation_id uuid,
             amount_cents bigint NOT NULL CHECK (amount_cents > 0 AND amount_cents < 9007199254740992),
             PRIMARY KEY (user_id, credit_id),
             FOREIGN KEY (user_id, expense_id, expectation_id)
-                REFERENCES balsave.receivable_expectations (user_id, expense_id, id)
+                REFERENCES salvalor.receivable_expectations (user_id, expense_id, id)
         );
-        GRANT SELECT, INSERT, UPDATE, DELETE ON balsave.receivable_expectations TO balsave_app;
-        GRANT SELECT, INSERT, UPDATE, DELETE ON balsave.receivable_receipts TO balsave_app;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON salvalor.receivable_expectations TO salvalor_app;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON salvalor.receivable_receipts TO salvalor_app;
     """)
 
 
 def downgrade() -> None:
-    op.execute("DROP TABLE balsave.receivable_receipts; DROP TABLE balsave.receivable_expectations;")
+    op.execute("DROP TABLE salvalor.receivable_receipts; DROP TABLE salvalor.receivable_expectations;")

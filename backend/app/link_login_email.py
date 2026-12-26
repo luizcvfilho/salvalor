@@ -22,16 +22,16 @@ def link_email(
 ) -> UUID | None:
     if username is not None:
         legacy = connection.execute(
-            "SELECT user_id, username, password_hash FROM balsave.auth_credentials WHERE username = %s",
+            "SELECT user_id, username, password_hash FROM salvalor.auth_credentials WHERE username = %s",
             (username,),
         ).fetchone()
     else:
         legacy = connection.execute(
             """
-            SELECT user_id, 'Balsave', %s::text
-            FROM balsave.preview_owner AS preview
+            SELECT user_id, 'SalValor', %s::text
+            FROM salvalor.preview_owner AS preview
             WHERE NOT EXISTS (
-                SELECT 1 FROM balsave.auth_credentials AS cred WHERE cred.user_id = preview.user_id
+                SELECT 1 FROM salvalor.auth_credentials AS cred WHERE cred.user_id = preview.user_id
             )
             """,
             (preview_password_hash,),
@@ -41,7 +41,7 @@ def link_email(
     owner, name, password_hash = legacy
     identity = connection.execute(
         """
-        INSERT INTO balsave_identity."user" (owner_id, name, email)
+        INSERT INTO salvalor_identity."user" (owner_id, name, email)
         VALUES (%s, %s, %s)
         ON CONFLICT (owner_id) DO NOTHING
         RETURNING id
@@ -52,7 +52,7 @@ def link_email(
         return None
     connection.execute(
         """
-        INSERT INTO balsave_identity.account ("accountId", "providerId", "userId", password)
+        INSERT INTO salvalor_identity.account ("accountId", "providerId", "userId", password)
         VALUES (%s, 'credential', %s, %s)
         """,
         (str(identity[0]), identity[0], password_hash),

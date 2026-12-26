@@ -87,7 +87,7 @@ The wordmark uses uppercase Inter with a graphite or light `SAL` and green `VALO
 
 ## Theme Tokens
 
-Use the CSS tokens for the light and dark palettes, border radii, and spacing. The stylesheet also provides base styles for the page and financial cards. [SalValor theme CSS](assets/balsave-theme.css)
+Use the CSS tokens for the light and dark palettes, border radii, and spacing. The stylesheet also provides base styles for the page and financial cards. [SalValor theme CSS](assets/salvalor-theme.css)
 
 ## Typography
 

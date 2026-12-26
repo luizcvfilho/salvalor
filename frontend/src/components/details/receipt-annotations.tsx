@@ -7,8 +7,8 @@ import Button from "@mui/material/Button";
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 
 type Annotation = { classification: string; tags: string[] };
-const storageKey = "balsave.mock-receipt-annotations.v1";
-const changeEvent = "balsave:receipt-annotations-updated";
+const storageKey = "salvalor.mock-receipt-annotations.v1";
+const changeEvent = "salvalor:receipt-annotations-updated";
 const emptyAnnotation: Annotation = { classification: "", tags: [] };
 
 function subscribe(callback: () => void) {

@@ -22,7 +22,7 @@ class FixedExpenseInputTests(TestCase):
                 fixed_expense_api.Expense(**(base | changes))
 
 
-@skipUnless(DATABASE_URL, "Set BALSAVE_TEST_DATABASE_URL to a migrated isolated database.")
+@skipUnless(DATABASE_URL, "Set SALVALOR_TEST_DATABASE_URL to a migrated isolated database.")
 class FixedExpenseIntegrationTests(TestCase):
     setUp = test_manual_ledger.ManualLedgerTests.setUp
     make_session = test_manual_ledger.ManualLedgerTests.make_session
@@ -36,7 +36,7 @@ class FixedExpenseIntegrationTests(TestCase):
     def clean_users(self):
         with psycopg.connect(DATABASE_URL) as connection:
             for table in ("fixed_expense_match_history", "fixed_expense_matches", "fixed_expense_versions", "fixed_expenses"):
-                connection.execute(f"DELETE FROM balsave.{table} WHERE user_id = ANY(%s)", (self.users,))
+                connection.execute(f"DELETE FROM salvalor.{table} WHERE user_id = ANY(%s)", (self.users,))
         test_manual_ledger.ManualLedgerTests.clean_users(self)
 
     def rows(self, month, owner=None):
@@ -100,7 +100,7 @@ class FixedExpenseIntegrationTests(TestCase):
             self.assertNotIn(linked, self.rows("2024-02")["allocated"])
             with psycopg.connect(DATABASE_URL) as connection:
                 for table in ("fixed_expense_versions", "fixed_expense_matches", "fixed_expense_match_history"):
-                    count = connection.execute(f"SELECT count(*) FROM balsave.{table} WHERE user_id = %s AND expense_id = %s", (self.owner, expense_id)).fetchone()[0]
+                    count = connection.execute(f"SELECT count(*) FROM salvalor.{table} WHERE user_id = %s AND expense_id = %s", (self.owner, expense_id)).fetchone()[0]
                     self.assertEqual(count, 0)
 
     def test_deletion_keeps_manual_transaction(self):

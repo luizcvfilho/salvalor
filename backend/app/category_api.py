@@ -171,11 +171,11 @@ def transaction_category(payload: TransactionCategory, owner: UUID = Depends(aut
                 if entry is None or entry.kind not in ("expense", "income"):
                     raise HTTPException(status_code=404, detail="The transaction is unavailable for this owner")
                 if payload.categoryId and not connection.execute(
-                    "SELECT 1 FROM balsave.categories WHERE user_id = %s AND id = %s AND archived_at IS NULL",
+                    "SELECT 1 FROM salvalor.categories WHERE user_id = %s AND id = %s AND archived_at IS NULL",
                     (owner, payload.categoryId),
                 ).fetchone():
                     raise category_store.CategoryNotFound
-                connection.execute("""UPDATE balsave.transactions SET category_id = %s, category_unclassified = %s
+                connection.execute("""UPDATE salvalor.transactions SET category_id = %s, category_unclassified = %s
                     WHERE user_id = %s AND id = %s""", (payload.categoryId, payload.unclassified, owner, entry.id))
                 return preview.response({"saved": True})
             if not items:

@@ -87,8 +87,8 @@ def manual_components(connection, owner, day):
         components.append(net_worth.Component(f"manual-investment:{asset['id']}", asset["name"], "asset",
             "manual_investment", asset["balanceCents"], date.fromisoformat(asset["priceOn"]) if asset["priceOn"] else (day if asset["balanceCents"] == 0 else None)))
     rows = connection.execute("""SELECT i.id, i.name, i.kind, v.amount_cents, v.valued_on
-        FROM balsave.net_worth_items i JOIN LATERAL (
-          SELECT amount_cents, valued_on FROM balsave.net_worth_valuations
+        FROM salvalor.net_worth_items i JOIN LATERAL (
+          SELECT amount_cents, valued_on FROM salvalor.net_worth_valuations
           WHERE user_id=i.user_id AND item_id=i.id AND valued_on<=%s ORDER BY valued_on DESC LIMIT 1
         ) v ON true WHERE i.user_id=%s ORDER BY i.name,i.id""", (day, owner)).fetchall()
     components.extend(net_worth.Component(f"manual-item:{id}", name, kind, "manual_item", amount, valued)
@@ -120,23 +120,23 @@ def provider_components(data, day):
 
 
 def save_capture(connection, owner, day, components):
-    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"balsave:net-worth-capture:{owner}",))
-    connection.execute("DELETE FROM balsave.net_worth_provider_captures WHERE user_id=%s AND captured_on=%s", (owner, day))
-    connection.execute("INSERT INTO balsave.net_worth_provider_captures (user_id,captured_on) VALUES (%s,%s)", (owner, day))
+    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"salvalor:net-worth-capture:{owner}",))
+    connection.execute("DELETE FROM salvalor.net_worth_provider_captures WHERE user_id=%s AND captured_on=%s", (owner, day))
+    connection.execute("INSERT INTO salvalor.net_worth_provider_captures (user_id,captured_on) VALUES (%s,%s)", (owner, day))
     for item in components:
-        connection.execute("""INSERT INTO balsave.net_worth_provider_values
+        connection.execute("""INSERT INTO salvalor.net_worth_provider_values
             (user_id,captured_on,component_id,name,kind,amount_cents,valued_on,included_in)
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
             (owner, day, item.id, item.name, item.kind, item.amount_cents, item.valued_on, item.included_in))
 
 
 def read_capture(connection, owner, day):
-    capture = connection.execute("""SELECT captured_on FROM balsave.net_worth_provider_captures
+    capture = connection.execute("""SELECT captured_on FROM salvalor.net_worth_provider_captures
         WHERE user_id=%s AND captured_on<=%s ORDER BY captured_on DESC LIMIT 1""", (owner, day)).fetchone()
     if not capture:
         return None
     rows = connection.execute("""SELECT component_id,name,kind,amount_cents,valued_on,included_in
-        FROM balsave.net_worth_provider_values WHERE user_id=%s AND captured_on=%s ORDER BY component_id""", (owner, capture[0])).fetchall()
+        FROM salvalor.net_worth_provider_values WHERE user_id=%s AND captured_on=%s ORDER BY component_id""", (owner, capture[0])).fetchall()
     return capture[0], [net_worth.Component(id, name, kind, "open_finance", amount, valued, included, estimated=id.startswith("provider-card:"))
                         for id, name, kind, amount, valued, included in rows]
 
@@ -156,7 +156,7 @@ def overlap_pairs(manual, remote):
 def apply_decisions(connection, owner, day, manual, remote):
     decisions = {(manual_id, provider_id): decision for manual_id, provider_id, decision in connection.execute("""
         SELECT DISTINCT ON (manual_id, provider_id) manual_id, provider_id, decision
-        FROM balsave.net_worth_overlap_decisions WHERE user_id=%s AND effective_on<=%s
+        FROM salvalor.net_worth_overlap_decisions WHERE user_id=%s AND effective_on<=%s
         ORDER BY manual_id, provider_id, effective_on DESC""", (owner, day)).fetchall()}
     pairs = list(overlap_pairs(manual, remote))
     duplicates = {local.id: provider.id for local, provider in pairs if decisions.get((local.id, provider.id)) == "duplicate"}
@@ -169,7 +169,7 @@ def apply_decisions(connection, owner, day, manual, remote):
 
 def apply_card_debts(connection, owner, day, components):
     debts = {str(card): (valued, amount) for card, valued, amount in connection.execute("""
-        SELECT DISTINCT ON (card_id) card_id, valued_on, amount_cents FROM balsave.net_worth_card_debts
+        SELECT DISTINCT ON (card_id) card_id, valued_on, amount_cents FROM salvalor.net_worth_card_debts
         WHERE user_id=%s AND valued_on<=%s ORDER BY card_id, valued_on DESC""", (owner, day)).fetchall()}
     result = []
     for component in components:
@@ -235,7 +235,7 @@ def get_report(asOf: date | None = None, owner: UUID = Depends(auth.require_user
             history = [report(connection, owner, end, today, {}, bool(items)) for offset in range(5, -1, -1)
                        if (end := month_end(day, offset)) < day and end.year >= 1900]
             rows = connection.execute("""SELECT i.id,i.name,i.kind,v.valued_on,v.amount_cents
-                FROM balsave.net_worth_items i JOIN balsave.net_worth_valuations v ON v.user_id=i.user_id AND v.item_id=i.id
+                FROM salvalor.net_worth_items i JOIN salvalor.net_worth_valuations v ON v.user_id=i.user_id AND v.item_id=i.id
                 WHERE i.user_id=%s ORDER BY i.name,i.id,v.valued_on DESC""", (owner,)).fetchall()
     except (KeyError, ValueError, psycopg.Error, investment_store.InvestmentError):
         raise HTTPException(status_code=503, detail="Could not load net worth") from None
@@ -249,13 +249,13 @@ def save_valuation(payload: Valuation, owner: UUID = Depends(auth.require_user))
     try:
         with database.connect() as connection:
             manual_store.lock_owner(connection, owner)
-            row = connection.execute("""INSERT INTO balsave.net_worth_items (id,user_id,name,kind)
+            row = connection.execute("""INSERT INTO salvalor.net_worth_items (id,user_id,name,kind)
                 VALUES (%s,%s,%s,%s) ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name
                 WHERE net_worth_items.user_id=EXCLUDED.user_id AND net_worth_items.kind=EXCLUDED.kind RETURNING id""",
                 (payload.id, owner, payload.name, payload.kind)).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Item unavailable")
-            connection.execute("""INSERT INTO balsave.net_worth_valuations (user_id,item_id,valued_on,amount_cents)
+            connection.execute("""INSERT INTO salvalor.net_worth_valuations (user_id,item_id,valued_on,amount_cents)
                 VALUES (%s,%s,%s,%s) ON CONFLICT (user_id,item_id,valued_on)
                 DO UPDATE SET amount_cents=EXCLUDED.amount_cents""", (owner, payload.id, payload.valuedOn, payload.amountCents))
     except (KeyError, psycopg.Error):
@@ -268,8 +268,8 @@ def remove_item(payload: ItemKey, owner: UUID = Depends(auth.require_user)):
     try:
         with database.connect() as connection:
             manual_store.lock_owner(connection, owner)
-            connection.execute("DELETE FROM balsave.net_worth_valuations WHERE user_id=%s AND item_id=%s", (owner, payload.id))
-            row = connection.execute("DELETE FROM balsave.net_worth_items WHERE user_id=%s AND id=%s RETURNING id", (owner, payload.id)).fetchone()
+            connection.execute("DELETE FROM salvalor.net_worth_valuations WHERE user_id=%s AND item_id=%s", (owner, payload.id))
+            row = connection.execute("DELETE FROM salvalor.net_worth_items WHERE user_id=%s AND id=%s RETURNING id", (owner, payload.id)).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Item unavailable")
     except (KeyError, psycopg.Error):
@@ -295,11 +295,11 @@ def save_overlap(payload: OverlapDecision, owner: UUID = Depends(auth.require_us
                 raise HTTPException(status_code=404, detail="Resources unavailable")
             if payload.decision == "duplicate":
                 current = connection.execute("""SELECT DISTINCT ON (provider_id) provider_id,decision
-                    FROM balsave.net_worth_overlap_decisions WHERE user_id=%s AND manual_id=%s AND effective_on<=%s
+                    FROM salvalor.net_worth_overlap_decisions WHERE user_id=%s AND manual_id=%s AND effective_on<=%s
                     ORDER BY provider_id,effective_on DESC""", (owner, payload.manualId, today)).fetchall()
                 if any(provider != payload.providerId and decision == "duplicate" for provider, decision in current):
                     raise HTTPException(status_code=409, detail="Resource already linked")
-            connection.execute("""INSERT INTO balsave.net_worth_overlap_decisions (user_id,manual_id,provider_id,effective_on,decision)
+            connection.execute("""INSERT INTO salvalor.net_worth_overlap_decisions (user_id,manual_id,provider_id,effective_on,decision)
                 VALUES (%s,%s,%s,%s,%s) ON CONFLICT (user_id,manual_id,provider_id,effective_on)
                 DO UPDATE SET decision=EXCLUDED.decision""", (owner, payload.manualId, payload.providerId, today, payload.decision))
     except (KeyError, ValueError, psycopg.Error, pluggy.PluggyError, investment_store.InvestmentError):
@@ -319,7 +319,7 @@ def save_card_debt(payload: CardDebt, owner: UUID = Depends(auth.require_user)):
                 raise HTTPException(status_code=409, detail="Provider data unavailable")
             if str(payload.cardId) not in {card["id"] for card in data.get("cards", [])}:
                 raise HTTPException(status_code=404, detail="Card unavailable")
-            connection.execute("""INSERT INTO balsave.net_worth_card_debts (user_id,card_id,valued_on,amount_cents)
+            connection.execute("""INSERT INTO salvalor.net_worth_card_debts (user_id,card_id,valued_on,amount_cents)
                 VALUES (%s,%s,%s,%s) ON CONFLICT (user_id,card_id,valued_on)
                 DO UPDATE SET amount_cents=EXCLUDED.amount_cents""", (owner, payload.cardId, payload.valuedOn, payload.amountCents))
     except (KeyError, ValueError, psycopg.Error, pluggy.PluggyError):

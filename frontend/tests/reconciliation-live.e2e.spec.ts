@@ -8,9 +8,9 @@ test("edits investment composition and confirms transfers from their respective 
   await request.post("http://127.0.0.1:8106/controls", { data: { reconciliationEnabled: true } });
   await page.goto("/acesso", { waitUntil: "domcontentloaded" });
   await page.getByLabel("E-mail").fill("browser-owner@category-e2e.example.test");
-  await page.getByLabel("Senha", { exact: true }).fill("balsave-category-browser-tests-only-password");
+  await page.getByLabel("Senha", { exact: true }).fill("salvalor-category-browser-tests-only-password");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name === "__Host-balsave-session")).toBe(true);
+  await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name === "__Host-salvalor-session")).toBe(true);
 
   for (const path of ["/contas?aba=conciliacao", "/cartoes", "/conexoes"]) {
     await page.goto(path, { waitUntil: "domcontentloaded" });

@@ -8,8 +8,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("GRANT DELETE ON balsave.fixed_expense_match_history, balsave.fixed_expense_versions, balsave.fixed_expenses TO balsave_app")
+    op.execute("GRANT DELETE ON salvalor.fixed_expense_match_history, salvalor.fixed_expense_versions, salvalor.fixed_expenses TO salvalor_app")
 
 
 def downgrade() -> None:
-    op.execute("REVOKE DELETE ON balsave.fixed_expense_match_history, balsave.fixed_expense_versions, balsave.fixed_expenses FROM balsave_app")
+    op.execute("REVOKE DELETE ON salvalor.fixed_expense_match_history, salvalor.fixed_expense_versions, salvalor.fixed_expenses FROM salvalor_app")

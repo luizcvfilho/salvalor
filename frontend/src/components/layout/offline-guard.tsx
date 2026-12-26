@@ -8,7 +8,7 @@ export function OfflineGuard({ children }: { children: ReactNode }) {
   useEffect(() => {
     const disconnected = () => setOffline(true);
     const onWorkerMessage = (event: MessageEvent) => {
-      if (event.source === navigator.serviceWorker.controller && event.data?.type === "balsave-network-error") disconnected();
+      if (event.source === navigator.serviceWorker.controller && event.data?.type === "salvalor-network-error") disconnected();
     };
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.addEventListener("message", onWorkerMessage);

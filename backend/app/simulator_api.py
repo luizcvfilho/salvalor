@@ -33,7 +33,7 @@ class Purchase(BaseModel):
 
 @router.post("/simulator")
 def calculate(request: Request, payload: Purchase):
-    if os.getenv("BALSAVE_AUTH_SECRET"):
+    if os.getenv("SALVALOR_AUTH_SECRET"):
         auth.require_user(request, auth.require_internal(request))
 
     today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()

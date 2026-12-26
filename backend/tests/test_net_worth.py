@@ -81,7 +81,7 @@ class NetWorthTests(TestCase):
         self.assertEqual(result["assetsCents"], 100)
 
 
-@skipUnless(test_manual_ledger.DATABASE_URL, "Set BALSAVE_TEST_DATABASE_URL to a migrated isolated database.")
+@skipUnless(test_manual_ledger.DATABASE_URL, "Set SALVALOR_TEST_DATABASE_URL to a migrated isolated database.")
 class NetWorthIntegrationTests(TestCase):
     setUp = test_manual_ledger.ManualLedgerTests.setUp
     make_session = test_manual_ledger.ManualLedgerTests.make_session
@@ -93,14 +93,14 @@ class NetWorthIntegrationTests(TestCase):
 
     def clean_users(self):
         with psycopg.connect(test_manual_ledger.DATABASE_URL) as connection:
-            connection.execute("DELETE FROM balsave.net_worth_overlap_decisions WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.net_worth_card_debts WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.net_worth_provider_captures WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.net_worth_valuations WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.net_worth_items WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.investment_prices WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.investment_movements WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.investment_assets WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.net_worth_overlap_decisions WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.net_worth_card_debts WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.net_worth_provider_captures WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.net_worth_valuations WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.net_worth_items WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.investment_prices WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.investment_movements WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.investment_assets WHERE user_id = ANY(%s)", (self.users,))
         test_manual_ledger.ManualLedgerTests.clean_users(self)
 
     def test_dated_values_transfers_and_owner_isolation(self):

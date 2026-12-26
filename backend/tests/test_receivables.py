@@ -69,19 +69,19 @@ class ReceivableTests(TestCase):
         self.assertNotIn("receivableEligible", converted)
 
 
-@skipUnless(os.getenv("BALSAVE_TEST_DATABASE_URL"), "Set BALSAVE_TEST_DATABASE_URL to a migrated test database.")
+@skipUnless(os.getenv("SALVALOR_TEST_DATABASE_URL"), "Set SALVALOR_TEST_DATABASE_URL to a migrated test database.")
 class ReceivableDatabaseTests(TestCase):
     def setUp(self):
-        self.db = psycopg.connect(os.environ["BALSAVE_TEST_DATABASE_URL"])
+        self.db = psycopg.connect(os.environ["SALVALOR_TEST_DATABASE_URL"])
         self.addCleanup(self.db.close)
-        self.owner = self.db.execute("INSERT INTO balsave.users DEFAULT VALUES RETURNING id").fetchone()[0]
-        self.other = self.db.execute("INSERT INTO balsave.users DEFAULT VALUES RETURNING id").fetchone()[0]
+        self.owner = self.db.execute("INSERT INTO salvalor.users DEFAULT VALUES RETURNING id").fetchone()[0]
+        self.other = self.db.execute("INSERT INTO salvalor.users DEFAULT VALUES RETURNING id").fetchone()[0]
 
     def test_replacing_plan_unassigns_receipts_and_preserves_owner_isolation(self):
         first = Expectation(id=uuid4(), name="Ana", amountCents=100)
         second = Expectation(id=uuid4(), name="Bia", amountCents=200)
         receivable_store.replace_plan(self.db, self.owner, EXPENSE, [first, second])
-        self.db.execute("INSERT INTO balsave.receivable_receipts (user_id, expense_id, credit_id, expectation_id, amount_cents) VALUES (%s, %s, %s, %s, %s)", (self.owner, EXPENSE, CREDIT, first.id, 150))
+        self.db.execute("INSERT INTO salvalor.receivable_receipts (user_id, expense_id, credit_id, expectation_id, amount_cents) VALUES (%s, %s, %s, %s, %s)", (self.owner, EXPENSE, CREDIT, first.id, 150))
         receivable_store.replace_plan(self.db, self.owner, EXPENSE, [second])
         data = receivable_store.apply(self.db, self.owner, {})
         self.assertEqual(data["receivableGroups"][0]["receipts"][0]["expectationId"], None)
@@ -99,8 +99,8 @@ class ReceivableDatabaseTests(TestCase):
         self.db.commit()
 
         def remove_test_owners():
-            self.db.execute("DELETE FROM balsave.receivable_receipts WHERE user_id = %s", (self.owner,))
-            self.db.execute("DELETE FROM balsave.users WHERE id IN (%s, %s)", (self.owner, self.other))
+            self.db.execute("DELETE FROM salvalor.receivable_receipts WHERE user_id = %s", (self.owner,))
+            self.db.execute("DELETE FROM salvalor.users WHERE id IN (%s, %s)", (self.owner, self.other))
             self.db.commit()
 
         self.addCleanup(remove_test_owners)
@@ -114,7 +114,7 @@ class ReceivableDatabaseTests(TestCase):
         start = Barrier(2, timeout=5)
 
         def connect_as_app():
-            return psycopg.connect(os.environ["BALSAVE_TEST_DATABASE_URL"], options="-c role=balsave_app")
+            return psycopg.connect(os.environ["SALVALOR_TEST_DATABASE_URL"], options="-c role=salvalor_app")
 
         def attempt(expense):
             start.wait()

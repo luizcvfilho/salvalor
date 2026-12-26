@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException
 from app import auth, budget_api, category_api, category_rule_api, database, fixed_expense_api, goal_api, investment_api, manual_api, net_worth_api, pluggy_preview, receivable_api, simulator_api, tag_api
 
 app = FastAPI(
-    title="Balsave API",
+    title="SalValor API",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
     redoc_url=None,

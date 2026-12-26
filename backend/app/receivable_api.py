@@ -98,7 +98,7 @@ def save_link(payload: Link, owner: UUID = Depends(auth.require_user)):
         with preview.owner_snapshot_lock(owner), database.connect() as connection:
             receivable_store.lock(connection, owner)
             existing = connection.execute(
-                "SELECT expense_id FROM balsave.receivable_receipts WHERE user_id = %s AND credit_id = %s",
+                "SELECT expense_id FROM salvalor.receivable_receipts WHERE user_id = %s AND credit_id = %s",
                 (owner, payload.creditId),
             ).fetchone()
             current_expense = existing[0] if existing else None
@@ -106,7 +106,7 @@ def save_link(payload: Link, owner: UUID = Depends(auth.require_user)):
                 if current_expense and current_expense != payload.expenseId:
                     raise HTTPException(status_code=409, detail="The existing link has changed")
                 connection.execute(
-                    "DELETE FROM balsave.receivable_receipts WHERE user_id = %s AND credit_id = %s AND expense_id = %s",
+                    "DELETE FROM salvalor.receivable_receipts WHERE user_id = %s AND credit_id = %s AND expense_id = %s",
                     (owner, payload.creditId, payload.expenseId),
                 )
             else:
@@ -120,12 +120,12 @@ def save_link(payload: Link, owner: UUID = Depends(auth.require_user)):
                 if credit["date"] < expense["date"] or payload.amountCents > credit["amountCents"]:
                     raise HTTPException(status_code=422, detail="Invalid credit date or amount")
                 if payload.expectationId and not connection.execute(
-                    "SELECT 1 FROM balsave.receivable_expectations WHERE user_id = %s AND expense_id = %s AND id = %s",
+                    "SELECT 1 FROM salvalor.receivable_expectations WHERE user_id = %s AND expense_id = %s AND id = %s",
                     (owner, payload.expenseId, payload.expectationId),
                 ).fetchone():
                     raise HTTPException(status_code=404, detail="Expectation is unavailable")
                 connection.execute("""
-                    INSERT INTO balsave.receivable_receipts (user_id, expense_id, credit_id, expectation_id, amount_cents)
+                    INSERT INTO salvalor.receivable_receipts (user_id, expense_id, credit_id, expectation_id, amount_cents)
                     VALUES (%s, %s, %s, %s, %s)
                     ON CONFLICT (user_id, credit_id) DO UPDATE SET expense_id = EXCLUDED.expense_id,
                         expectation_id = EXCLUDED.expectation_id, amount_cents = EXCLUDED.amount_cents

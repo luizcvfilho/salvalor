@@ -8,7 +8,7 @@ import { OfflineGuard } from "../components/layout/offline-guard";
 import { SessionViewProvider } from "../components/layout/session-view-provider";
 import { SnackbarProvider } from "../components/layout/snackbar-provider";
 import { authEnabled, sessionView } from "../data/session";
-import { BalsaveThemeProvider } from "../theme/theme-provider";
+import { SalValorThemeProvider } from "../theme/theme-provider";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -48,13 +48,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <InitColorSchemeScript attribute='[data-theme="%s"]' />
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
-          <BalsaveThemeProvider>
+          <SalValorThemeProvider>
             <OfflineGuard>{configured ? (
               <SessionViewProvider key={viewKey} viewKey={viewKey} sync={status !== "unavailable"}>
                 {content}
               </SessionViewProvider>
             ) : content}</OfflineGuard>
-          </BalsaveThemeProvider>
+          </SalValorThemeProvider>
         </AppRouterCacheProvider>
       </body>
     </html>

@@ -1,6 +1,6 @@
 {
 	servers {
-		trusted_proxies static {$BALSAVE_TRUSTED_PROXY_CIDRS}
+		trusted_proxies static {$SALVALOR_TRUSTED_PROXY_CIDRS}
 		trusted_proxies_strict
 	}
 }
@@ -20,7 +20,7 @@
 
 	handle {
 		reverse_proxy frontend:3000 {
-			header_up X-Balsave-Client-IP {client_ip}
+			header_up X-SalValor-Client-IP {client_ip}
 		}
 	}
 }

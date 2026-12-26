@@ -23,7 +23,7 @@ def _rule(row: tuple) -> dict:
 
 def list_rules(connection: psycopg.Connection, owner: UUID) -> list[dict]:
     return [_rule(row) for row in connection.execute(
-        f"SELECT {RULE_COLUMNS} FROM balsave.category_rules WHERE user_id = %s ORDER BY priority, created_at, id", (owner,),
+        f"SELECT {RULE_COLUMNS} FROM salvalor.category_rules WHERE user_id = %s ORDER BY priority, created_at, id", (owner,),
     ).fetchall()]
 
 
@@ -39,7 +39,7 @@ def save_rule(connection: psycopg.Connection, owner: UUID, candidate: dict) -> d
         "enabled": candidate["enabled"],
     }, rules, date.fromisoformat(candidate["startsOn"]) if candidate["startsOn"] else date.today())
     if connection.execute(
-        "SELECT id FROM balsave.categories WHERE user_id = %s AND id = %s AND archived_at IS NULL",
+        "SELECT id FROM salvalor.categories WHERE user_id = %s AND id = %s AND archived_at IS NULL",
         (owner, normalized["categoryId"]),
     ).fetchone() is None:
         raise CategoryNotFound("The category is unavailable for new rules.")
@@ -47,13 +47,13 @@ def save_rule(connection: psycopg.Connection, owner: UUID, candidate: dict) -> d
               normalized["priority"], normalized["startsOn"], normalized["enabled"])
     if normalized["id"] == DRAFT_ID:
         row = connection.execute(
-            f"""INSERT INTO balsave.category_rules
+            f"""INSERT INTO salvalor.category_rules
             (user_id, category_id, description, match_type, account_id, priority, starts_on, enabled)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING {RULE_COLUMNS}""", (owner, *values),
         ).fetchone()
     else:
         row = connection.execute(
-            f"""UPDATE balsave.category_rules SET category_id = %s, description = %s,
+            f"""UPDATE salvalor.category_rules SET category_id = %s, description = %s,
             match_type = %s, account_id = %s, priority = %s, starts_on = %s, enabled = %s
             WHERE user_id = %s AND id = %s RETURNING {RULE_COLUMNS}""", (*values, owner, normalized["id"]),
         ).fetchone()
@@ -65,7 +65,7 @@ def save_rule(connection: psycopg.Connection, owner: UUID, candidate: dict) -> d
 def disable_rule(connection: psycopg.Connection, owner: UUID, rule_id: UUID) -> dict:
     lock_owner(connection, owner)
     row = connection.execute(
-        f"""UPDATE balsave.category_rules SET enabled = false
+        f"""UPDATE salvalor.category_rules SET enabled = false
         WHERE user_id = %s AND id = %s RETURNING {RULE_COLUMNS}""", (owner, rule_id),
     ).fetchone()
     if row is None:
@@ -76,6 +76,6 @@ def disable_rule(connection: psycopg.Connection, owner: UUID, rule_id: UUID) -> 
 def delete_rule(connection: psycopg.Connection, owner: UUID, rule_id: UUID) -> None:
     lock_owner(connection, owner)
     if connection.execute(
-        "DELETE FROM balsave.category_rules WHERE user_id = %s AND id = %s RETURNING id", (owner, rule_id),
+        "DELETE FROM salvalor.category_rules WHERE user_id = %s AND id = %s RETURNING id", (owner, rule_id),
     ).fetchone() is None:
         raise CategoryNotFound("The rule is unavailable for this owner.")

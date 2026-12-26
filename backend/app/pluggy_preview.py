@@ -62,10 +62,10 @@ def public_snapshot(data: dict) -> dict:
 
 def load_owner_snapshot(owner: UUID, items: tuple[UUID, ...], connection) -> dict:
     decisions = {row[0]: {"counterpartId": row[1], "fingerprint": row[2]} for row in connection.execute(
-        "SELECT entry_id, counterpart_id, fingerprint FROM balsave.reconciliation_decisions WHERE user_id = %s", (owner,),
+        "SELECT entry_id, counterpart_id, fingerprint FROM salvalor.reconciliation_decisions WHERE user_id = %s", (owner,),
     ).fetchall()}
     links = {str(row[0]): str(row[1]) if row[1] else None for row in connection.execute(
-        "SELECT investment_id, account_id FROM balsave.investment_account_links WHERE user_id = %s", (owner,),
+        "SELECT investment_id, account_id FROM salvalor.investment_account_links WHERE user_id = %s", (owner,),
     ).fetchall()}
     key = api_key()
     catalog, stale = category_catalog.load_catalog(key)
@@ -136,7 +136,7 @@ def invalidate_owner_snapshot(owner: UUID) -> None:
 def owner_items(owner: UUID) -> tuple[UUID, ...]:
     with database.connect() as connection:
         items = connection.execute(
-            "SELECT item_id FROM balsave.pluggy_connections WHERE user_id = %s ORDER BY created_at, item_id",
+            "SELECT item_id FROM salvalor.pluggy_connections WHERE user_id = %s ORDER BY created_at, item_id",
             (owner,),
         ).fetchall()
     return tuple(item[0] for item in items)
@@ -195,13 +195,13 @@ def save_connection(payload: Connection, owner: UUID = Depends(auth.require_user
         with database.connect() as connection:
             connection.execute(
                 """
-                INSERT INTO balsave.pluggy_connections (item_id, user_id)
+                INSERT INTO salvalor.pluggy_connections (item_id, user_id)
                 VALUES (%s, %s) ON CONFLICT (item_id) DO NOTHING
                 """,
                 (payload.itemId, owner),
             )
             saved = connection.execute(
-                "SELECT 1 FROM balsave.pluggy_connections WHERE item_id = %s AND user_id = %s",
+                "SELECT 1 FROM salvalor.pluggy_connections WHERE item_id = %s AND user_id = %s",
                 (payload.itemId, owner),
             ).fetchone()
             if saved is None:
@@ -271,7 +271,7 @@ def reconcile_transfer(payload: ReconciliationDecision, owner: UUID = Depends(au
             lock_reconciliation(connection, owner)
             if payload.remove:
                 connection.execute(
-                    "DELETE FROM balsave.reconciliation_decisions WHERE user_id = %s AND (entry_id = %s OR counterpart_id = %s)",
+                    "DELETE FROM salvalor.reconciliation_decisions WHERE user_id = %s AND (entry_id = %s OR counterpart_id = %s)",
                     (owner, payload.entryId, payload.entryId),
                 )
             else:
@@ -291,7 +291,7 @@ def reconcile_transfer(payload: ReconciliationDecision, owner: UUID = Depends(au
                 for entry_id in selected:
                     counterpart = payload.counterpartId if entry_id == payload.entryId else payload.entryId
                     connection.execute(
-                        "INSERT INTO balsave.reconciliation_decisions (user_id, entry_id, counterpart_id, fingerprint) VALUES (%s, %s, %s, %s)",
+                        "INSERT INTO salvalor.reconciliation_decisions (user_id, entry_id, counterpart_id, fingerprint) VALUES (%s, %s, %s, %s)",
                         (owner, entry_id, counterpart, entries[entry_id]["_fingerprint"]),
                     )
             invalidate_owner_snapshot(owner)
@@ -316,7 +316,7 @@ def link_position(payload: PositionLink, owner: UUID = Depends(auth.require_user
             if investment is None or (payload.accountId and account is None):
                 raise HTTPException(status_code=403, detail="The position is not available for this connection")
             connection.execute(
-                """INSERT INTO balsave.investment_account_links (user_id, investment_id, account_id) VALUES (%s, %s, %s)
+                """INSERT INTO salvalor.investment_account_links (user_id, investment_id, account_id) VALUES (%s, %s, %s)
                 ON CONFLICT (user_id, investment_id) DO UPDATE SET account_id = EXCLUDED.account_id""",
                 (owner, payload.investmentId, payload.accountId),
             )
@@ -328,5 +328,5 @@ def link_position(payload: PositionLink, owner: UUID = Depends(auth.require_user
 
 def lock_reconciliation(connection, owner: UUID) -> None:
     connection.execute(
-        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"balsave:reconciliation:{owner}",),
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"salvalor:reconciliation:{owner}",),
     )

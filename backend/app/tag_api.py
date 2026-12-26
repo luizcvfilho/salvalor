@@ -102,8 +102,8 @@ def assign(payload: TransactionTags | TransactionTagChange, owner: UUID = Depend
         with preview.owner_snapshot_lock(owner), database.connect() as connection:
             if "." not in payload.entryId:
                 manual_store.lock_owner(connection, owner)
-                entry = connection.execute("""SELECT 1 FROM balsave.transactions AS entry
-                    JOIN balsave.accounts AS account ON (account.user_id, account.id) = (entry.user_id, entry.account_id)
+                entry = connection.execute("""SELECT 1 FROM salvalor.transactions AS entry
+                    JOIN salvalor.accounts AS account ON (account.user_id, account.id) = (entry.user_id, entry.account_id)
                     WHERE entry.user_id = %s AND entry.id = %s AND entry.external_id IS NULL
                     AND account.provider IS NULL AND entry.status = 'posted' AND entry.currency = 'BRL'""",
                     (owner, UUID(payload.entryId))).fetchone()

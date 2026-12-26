@@ -323,7 +323,7 @@ function renderRoute() {
     if (link.dataset.nav === navRoute) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  document.title = `${route === "extrato" ? "Lançamentos" : route === "etiquetas" ? "Etiquetas" : "Categorias e regras"} · Balsave`;
+  document.title = `${route === "extrato" ? "Lançamentos" : route === "etiquetas" ? "Etiquetas" : "Categorias e regras"} · SalValor`;
   if (route === "extrato") renderStatement();
   else renderCatalog();
 }

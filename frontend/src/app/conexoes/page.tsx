@@ -14,7 +14,7 @@ export default async function Page() {
   const manualStatus: { hasManualAccounts: boolean } | undefined = response?.ok ? await response.json() : undefined;
 
   return (
-    <main className="balsave-shell report-layout">
+    <main className="salvalor-shell report-layout">
       <PageHeading title="Conexões" description="Acompanhe as instituições conectadas pelo Open Finance." />
       <SectionNavigation section="contas" label="Detalhes de contas" />
       <SectionCard id="conexoes" className="report-narrow" title="Conexões bancárias">

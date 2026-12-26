@@ -24,13 +24,13 @@ def error(status: int, detail: str) -> HTTPException:
 
 
 def require_internal(request: Request) -> bytes:
-    secret = os.getenv("BALSAVE_AUTH_SECRET", "")
+    secret = os.getenv("SALVALOR_AUTH_SECRET", "")
     if not secret:
         raise error(404, "Internal application access is disabled")
     if not SERVICE_SECRET.fullmatch(secret):
         raise error(503, "Internal application access is unavailable")
     expected = secret.encode("ascii")
-    supplied = request.headers.get("x-balsave-internal", "").encode("latin-1")
+    supplied = request.headers.get("x-salvalor-internal", "").encode("latin-1")
     if not compare_digest(supplied, expected):
         raise error(403, "Internal application access is required")
     return expected
@@ -53,8 +53,8 @@ def require_user(request: Request, _secret: InternalSecret) -> UUID:
             owner = connection.execute(
                 """
                 SELECT identity.owner_id
-                FROM balsave_identity.session AS session
-                JOIN balsave_identity."user" AS identity ON identity.id = session."userId"
+                FROM salvalor_identity.session AS session
+                JOIN salvalor_identity."user" AS identity ON identity.id = session."userId"
                 WHERE session.id = %s AND session."expiresAt" > CURRENT_TIMESTAMP
                 """,
                 (session_id,),
@@ -85,7 +85,7 @@ async def read_attempt(request: Request) -> tuple[str, str]:
 
 def client_rate_group(request: Request) -> str:
     try:
-        address = ip_address(request.headers.get("x-balsave-client-ip", ""))
+        address = ip_address(request.headers.get("x-salvalor-client-ip", ""))
     except ValueError:
         return "unknown"
     if isinstance(address, IPv6Address):
@@ -96,7 +96,7 @@ def client_rate_group(request: Request) -> str:
 def charge_attempt(connection, key: bytes, maximum: int) -> bool:
     return connection.execute(
         """
-        INSERT INTO balsave.auth_rate_limits AS limit_row (key_hash, attempts, expires_at)
+        INSERT INTO salvalor.auth_rate_limits AS limit_row (key_hash, attempts, expires_at)
         VALUES (%s, 1, CURRENT_TIMESTAMP + %s * INTERVAL '1 second')
         ON CONFLICT (key_hash) DO UPDATE SET
             attempts = CASE WHEN limit_row.expires_at <= CURRENT_TIMESTAMP
@@ -113,8 +113,8 @@ def charge_attempt(connection, key: bytes, maximum: int) -> bool:
 def enforce_rate_limits(*limits: tuple[bytes, int], detail: str) -> None:
     with database.connect() as connection:
         connection.execute("""
-            DELETE FROM balsave.auth_rate_limits WHERE key_hash IN (
-                SELECT key_hash FROM balsave.auth_rate_limits WHERE expires_at <= CURRENT_TIMESTAMP
+            DELETE FROM salvalor.auth_rate_limits WHERE key_hash IN (
+                SELECT key_hash FROM salvalor.auth_rate_limits WHERE expires_at <= CURRENT_TIMESTAMP
                 ORDER BY expires_at LIMIT 50 FOR UPDATE SKIP LOCKED
             )
         """)

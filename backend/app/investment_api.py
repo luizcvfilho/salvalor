@@ -36,7 +36,7 @@ class ConcentrationPreferences(BaseModel):
 def concentration_preferences(owner: UUID = Depends(auth.require_user)):
     try:
         with database.connect() as connection:
-            row = connection.execute("SELECT enabled, threshold, excluded FROM balsave.concentration_preferences WHERE user_id=%s", (owner,)).fetchone()
+            row = connection.execute("SELECT enabled, threshold, excluded FROM salvalor.concentration_preferences WHERE user_id=%s", (owner,)).fetchone()
     except (KeyError, psycopg.Error):
         raise HTTPException(status_code=503, detail="Could not load concentration preferences") from None
     return response(dict(zip(("enabled", "threshold", "excluded"), row)) if row else {"enabled": False, "threshold": 30, "excluded": []})
@@ -46,7 +46,7 @@ def concentration_preferences(owner: UUID = Depends(auth.require_user)):
 def save_concentration_preferences(payload: ConcentrationPreferences, owner: UUID = Depends(auth.require_user)):
     try:
         with database.connect() as connection:
-            connection.execute("""INSERT INTO balsave.concentration_preferences (user_id, enabled, threshold, excluded)
+            connection.execute("""INSERT INTO salvalor.concentration_preferences (user_id, enabled, threshold, excluded)
                 VALUES (%s,%s,%s,%s) ON CONFLICT (user_id) DO UPDATE SET
                 enabled=EXCLUDED.enabled, threshold=EXCLUDED.threshold, excluded=EXCLUDED.excluded""",
                 (owner, payload.enabled, payload.threshold, Jsonb(payload.excluded)))

@@ -6,7 +6,7 @@ test("creates, assigns, renames, filters and removes personal tags", async ({ pa
   expect((await request.post("http://127.0.0.1:8106/reset")).ok()).toBe(true);
   await page.goto("/acesso");
   await page.getByLabel("E-mail").fill("browser-owner@category-e2e.example.test");
-  await page.getByLabel("Senha", { exact: true }).fill("balsave-category-browser-tests-only-password");
+  await page.getByLabel("Senha", { exact: true }).fill("salvalor-category-browser-tests-only-password");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/lancamentos");

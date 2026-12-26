@@ -10,12 +10,12 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
-        ALTER TABLE balsave.transaction_category_assignments
+        ALTER TABLE salvalor.transaction_category_assignments
             ADD COLUMN previous_categories uuid[] NOT NULL DEFAULT '{}';
     """)
 
 
 def downgrade() -> None:
     op.execute("""
-        ALTER TABLE balsave.transaction_category_assignments DROP COLUMN previous_categories;
+        ALTER TABLE salvalor.transaction_category_assignments DROP COLUMN previous_categories;
     """)

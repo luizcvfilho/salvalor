@@ -1,9 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const databaseUrl = process.env.BALSAVE_TEST_DATABASE_URL;
-const identityPassword = process.env.BALSAVE_IDENTITY_DB_PASSWORD;
+const databaseUrl = process.env.SALVALOR_TEST_DATABASE_URL;
+const identityPassword = process.env.SALVALOR_IDENTITY_DB_PASSWORD;
 if (!databaseUrl || !identityPassword) {
-  throw new Error("Set BALSAVE_TEST_DATABASE_URL and BALSAVE_IDENTITY_DB_PASSWORD for a disposable, migrated database.");
+  throw new Error("Set SALVALOR_TEST_DATABASE_URL and SALVALOR_IDENTITY_DB_PASSWORD for a disposable, migrated database.");
 }
 const { hostname, port } = new URL(databaseUrl);
 
@@ -29,13 +29,13 @@ export default defineConfig({
       url: baseURL,
       reuseExistingServer: false,
       env: {
-        BALSAVE_AUTH_SECRET: "balsave-browser-tests-only-internal-secret",
-        BALSAVE_BETTER_AUTH_SECRET: "9e74646d95c93fa6cefd651d3b7a3f5b9740c32006d6b537f156fc5f574e6f4c",
-        BALSAVE_IDENTITY_DB_HOST: hostname,
-        BALSAVE_IDENTITY_DB_PORT: port || "5432",
-        BALSAVE_IDENTITY_DB_PASSWORD: identityPassword,
-        BALSAVE_APP_ORIGIN: baseURL,
-        BALSAVE_BACKEND_URL: "http://127.0.0.1:8106",
+        SALVALOR_AUTH_SECRET: "salvalor-browser-tests-only-internal-secret",
+        SALVALOR_BETTER_AUTH_SECRET: "9e74646d95c93fa6cefd651d3b7a3f5b9740c32006d6b537f156fc5f574e6f4c",
+        SALVALOR_IDENTITY_DB_HOST: hostname,
+        SALVALOR_IDENTITY_DB_PORT: port || "5432",
+        SALVALOR_IDENTITY_DB_PASSWORD: identityPassword,
+        SALVALOR_APP_ORIGIN: baseURL,
+        SALVALOR_BACKEND_URL: "http://127.0.0.1:8106",
       },
     },
   ],

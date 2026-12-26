@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const emailDomain = "@category-e2e.example.test";
-const password = "balsave-category-browser-tests-only-password";
+const password = "salvalor-category-browser-tests-only-password";
 
 async function openCategoryCreator(page: Page) {
   await page.getByRole("button", { name: "Nova categoria", exact: true }).click();
@@ -18,7 +18,7 @@ async function signOut(page: Page) {
   const profile = page.getByRole("banner");
   await profile.getByLabel("Minha conta").click();
   const button = profile.getByRole("button", { name: "Sair", exact: true });
-  const menu = profile.locator(".balsave-profile-links");
+  const menu = profile.locator(".salvalor-profile-links");
   const before = await button.boundingBox();
   if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
     await button.hover();
@@ -107,9 +107,9 @@ test("registers, signs out and keeps two browser sessions independent", async ({
   await page.getByLabel("Senha", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Criar conta", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Conecte seus bancos" })).toBeVisible();
-  const session = (await context.cookies()).find(cookie => cookie.name === "__Host-balsave-session");
+  const session = (await context.cookies()).find(cookie => cookie.name === "__Host-salvalor-session");
   expect(session).toMatchObject({ httpOnly: true, secure: true, sameSite: "Strict", path: "/" });
-  expect(await page.evaluate(() => document.cookie)).not.toContain("__Host-balsave-session");
+  expect(await page.evaluate(() => document.cookie)).not.toContain("__Host-salvalor-session");
 
   const otherContext = await context.browser()?.newContext();
   if (!otherContext) throw new Error("Expected an active browser");
@@ -172,7 +172,7 @@ test("registers, signs out and keeps two browser sessions independent", async ({
 });
 
 test.describe("authenticated category management", () => {
-  test.skip(!process.env.BALSAVE_CATEGORY_E2E, "Run with the dedicated category browser configuration.");
+  test.skip(!process.env.SALVALOR_CATEGORY_E2E, "Run with the dedicated category browser configuration.");
 
   test.beforeEach(async ({ page, request }) => {
     await request.post("http://127.0.0.1:8106/reset");

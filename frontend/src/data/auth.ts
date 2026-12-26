@@ -7,11 +7,11 @@ import { nextCookies } from "better-auth/next-js";
 import { PostgresDialect } from "kysely";
 import { Pool } from "pg";
 
-export const sessionCookie = "__Host-balsave-session";
+export const sessionCookie = "__Host-salvalor-session";
 
 export function configuredOrigin() {
   try {
-    const url = new URL(process.env.BALSAVE_APP_ORIGIN ?? "http://localhost:8080");
+    const url = new URL(process.env.SALVALOR_APP_ORIGIN ?? "http://localhost:8080");
     const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
     if (url.protocol === "https:" || (loopback && url.protocol === "http:")) return url.origin;
   } catch {
@@ -20,9 +20,9 @@ export function configuredOrigin() {
 }
 
 export function authEnabled() {
-  return Boolean(configuredOrigin() && /^[!-~]{32,}$/.test(process.env.BALSAVE_AUTH_SECRET ?? "")
-    && (process.env.BALSAVE_BETTER_AUTH_SECRET?.length ?? 0) >= 32
-    && process.env.BALSAVE_IDENTITY_DB_PASSWORD);
+  return Boolean(configuredOrigin() && /^[!-~]{32,}$/.test(process.env.SALVALOR_AUTH_SECRET ?? "")
+    && (process.env.SALVALOR_BETTER_AUTH_SECRET?.length ?? 0) >= 32
+    && process.env.SALVALOR_IDENTITY_DB_PASSWORD);
 }
 
 async function verifyCredential({ hash, password }: { hash: string; password: string }) {
@@ -40,11 +40,11 @@ async function verifyCredential({ hash, password }: { hash: string; password: st
 
 function createAuth() {
   const pool = new Pool({
-    host: process.env.BALSAVE_IDENTITY_DB_HOST ?? "localhost",
-    port: Number(process.env.BALSAVE_IDENTITY_DB_PORT ?? 5432),
-    database: "balsave",
-    user: "balsave_identity",
-    password: process.env.BALSAVE_IDENTITY_DB_PASSWORD,
+    host: process.env.SALVALOR_IDENTITY_DB_HOST ?? "localhost",
+    port: Number(process.env.SALVALOR_IDENTITY_DB_PORT ?? 5432),
+    database: "salvalor",
+    user: "salvalor_identity",
+    password: process.env.SALVALOR_IDENTITY_DB_PASSWORD,
     max: 5,
     connectionTimeoutMillis: 3_000,
     statement_timeout: 3_000,
@@ -52,13 +52,13 @@ function createAuth() {
   pool.on("error", () => console.error("Identity database connection lost."));
 
   return betterAuth({
-    appName: "Balsave",
+    appName: "SalValor",
     baseURL: configuredOrigin(),
-    secret: process.env.BALSAVE_BETTER_AUTH_SECRET,
+    secret: process.env.SALVALOR_BETTER_AUTH_SECRET,
     database: {
       dialect: new PostgresDialect({ pool }),
       type: "postgres",
-      schemaName: "balsave_identity",
+      schemaName: "salvalor_identity",
       transaction: true,
     },
     logger: { disabled: true },

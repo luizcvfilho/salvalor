@@ -51,7 +51,7 @@ def list_budgets(month: str, owner: UUID = Depends(auth.require_user)):
     try:
         with database.connect() as connection:
             rows = connection.execute(
-                "SELECT category_id, limit_cents FROM balsave.budgets WHERE user_id = %s AND month = %s ORDER BY category_id",
+                "SELECT category_id, limit_cents FROM salvalor.budgets WHERE user_id = %s AND month = %s ORDER BY category_id",
                 (owner, parsed),
             ).fetchall()
     except (KeyError, psycopg.Error):
@@ -65,15 +65,15 @@ def save_budget(payload: Budget, owner: UUID = Depends(auth.require_user)):
         with database.connect() as connection:
             category_store.lock_owner(connection, owner)
             if not connection.execute(
-                """SELECT 1 FROM balsave.categories WHERE user_id = %s AND id = %s
+                """SELECT 1 FROM salvalor.categories WHERE user_id = %s AND id = %s
                 AND (archived_at IS NULL OR EXISTS (
-                    SELECT 1 FROM balsave.budgets WHERE user_id = %s AND category_id = %s AND month = %s
+                    SELECT 1 FROM salvalor.budgets WHERE user_id = %s AND category_id = %s AND month = %s
                 ))""",
                 (owner, payload.categoryId, owner, payload.categoryId, parse_month(payload.month)),
             ).fetchone():
                 raise HTTPException(status_code=404, detail="The category is unavailable for this owner")
             connection.execute("""
-                INSERT INTO balsave.budgets (user_id, category_id, month, limit_cents)
+                INSERT INTO salvalor.budgets (user_id, category_id, month, limit_cents)
                 VALUES (%s, %s, %s, %s)
                 ON CONFLICT (user_id, category_id, month) DO UPDATE SET limit_cents = EXCLUDED.limit_cents
                 """, (owner, payload.categoryId, parse_month(payload.month), payload.limitCents))
@@ -89,7 +89,7 @@ def remove_budget(payload: BudgetKey, owner: UUID = Depends(auth.require_user)):
     try:
         with database.connect() as connection:
             row = connection.execute(
-                "DELETE FROM balsave.budgets WHERE user_id = %s AND category_id = %s AND month = %s RETURNING category_id",
+                "DELETE FROM salvalor.budgets WHERE user_id = %s AND category_id = %s AND month = %s RETURNING category_id",
                 (owner, payload.categoryId, parse_month(payload.month)),
             ).fetchone()
             if row is None:

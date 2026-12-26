@@ -1,5 +1,5 @@
-\getenv app_password BALSAVE_DB_PASSWORD
+\getenv app_password SALVALOR_DB_PASSWORD
 
-CREATE ROLE balsave_app LOGIN PASSWORD :'app_password';
-REVOKE CONNECT, TEMPORARY ON DATABASE balsave FROM PUBLIC;
-GRANT CONNECT ON DATABASE balsave TO balsave_app;
+CREATE ROLE salvalor_app LOGIN PASSWORD :'app_password';
+REVOKE CONNECT, TEMPORARY ON DATABASE salvalor FROM PUBLIC;
+GRANT CONNECT ON DATABASE salvalor TO salvalor_app;

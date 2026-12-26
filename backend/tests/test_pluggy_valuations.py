@@ -50,15 +50,15 @@ class PluggyValuationDatabaseTests(TestCase):
         import psycopg
         from unittest import SkipTest
 
-        database_url = os.getenv('BALSAVE_TEST_DATABASE_URL')
+        database_url = os.getenv('SALVALOR_TEST_DATABASE_URL')
         if not database_url:
-            raise SkipTest('Set BALSAVE_TEST_DATABASE_URL to a migrated isolated database.')
+            raise SkipTest('Set SALVALOR_TEST_DATABASE_URL to a migrated isolated database.')
         connection = psycopg.connect(database_url)
         self.addCleanup(connection.close)
         owner, other, item, investment = uuid4(), uuid4(), uuid4(), uuid4()
-        connection.execute('INSERT INTO balsave.users (id) VALUES (%s), (%s)', (owner, other))
-        connection.execute('INSERT INTO balsave.pluggy_connections (item_id,user_id) VALUES (%s,%s)', (item, owner))
-        connection.execute('SET LOCAL ROLE balsave_app')
+        connection.execute('INSERT INTO salvalor.users (id) VALUES (%s), (%s)', (owner, other))
+        connection.execute('INSERT INTO salvalor.pluggy_connections (item_id,user_id) VALUES (%s,%s)', (item, owner))
+        connection.execute('SET LOCAL ROLE salvalor_app')
         data = {'asOf': '2026-02-01', 'investments': [{'id': str(investment), '_itemId': str(item),
                 'asOf': '2026-02-01', 'balanceCents': 1234}], 'failedConnections': 0, 'failedInvestments': 0}
         pluggy_valuations.save(connection, owner, (item,), data)
@@ -66,7 +66,7 @@ class PluggyValuationDatabaseTests(TestCase):
         self.assertEqual(pluggy_valuations.read(connection, owner)[0]['positions'][0]['balanceCents'], 1234)
         self.assertEqual(pluggy_valuations.read(connection, other), [])
         connection.execute('RESET ROLE')
-        connection.execute('DELETE FROM balsave.pluggy_connections WHERE item_id=%s', (item,))
+        connection.execute('DELETE FROM salvalor.pluggy_connections WHERE item_id=%s', (item,))
         capture = pluggy_valuations.read(connection, owner)[0]
         self.assertEqual((capture['connectionCount'], capture['itemIds'], capture['positions']), (1, [], []))
         connection.rollback()

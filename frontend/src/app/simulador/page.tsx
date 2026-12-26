@@ -28,7 +28,7 @@ export default async function Page() {
     }],
   }) : snapshot?.connected ? simulatorSources(snapshot.data) : undefined;
 
-  return <main className="balsave-shell report-layout">
+  return <main className="salvalor-shell report-layout">
     <PageHeading title="Simulador" description="Compare uma compra à vista com o parcelamento." />
     <PurchaseSimulator today={localDate.format(new Date())} sources={sources} demo={demo} />
   </main>;

@@ -27,7 +27,7 @@ env: .env
 		app_password=$$(openssl rand -hex 24); \
 		identity_password=$$(openssl rand -hex 24); \
 		auth_secret=$$(openssl rand -hex 32); \
-		printf 'POSTGRES_PASSWORD=%s\nBALSAVE_DB_PASSWORD=%s\nBALSAVE_IDENTITY_DB_PASSWORD=%s\nBALSAVE_BETTER_AUTH_SECRET=%s\n' \
+		printf 'POSTGRES_PASSWORD=%s\nSALVALOR_DB_PASSWORD=%s\nSALVALOR_IDENTITY_DB_PASSWORD=%s\nSALVALOR_BETTER_AUTH_SECRET=%s\n' \
 			"$$admin_password" "$$app_password" "$$identity_password" "$$auth_secret" > "$@"
 
 # Recreate containers to refresh bind mounts after Docker Desktop or WSL restarts.

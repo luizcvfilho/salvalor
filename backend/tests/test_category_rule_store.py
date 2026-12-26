@@ -11,16 +11,16 @@ from app.category_rules import normalize_draft
 from app.category_store import CategoryNotFound
 
 
-DATABASE_URL = os.getenv("BALSAVE_TEST_DATABASE_URL")
+DATABASE_URL = os.getenv("SALVALOR_TEST_DATABASE_URL")
 
 
-@skipUnless(DATABASE_URL, "Set BALSAVE_TEST_DATABASE_URL to a migrated test database.")
+@skipUnless(DATABASE_URL, "Set SALVALOR_TEST_DATABASE_URL to a migrated test database.")
 class CategoryRuleStoreTests(TestCase):
     def setUp(self):
         self.db = psycopg.connect(DATABASE_URL)
         self.addCleanup(self.db.close)
-        self.owner = self.db.execute("INSERT INTO balsave.users DEFAULT VALUES RETURNING id").fetchone()[0]
-        self.other = self.db.execute("INSERT INTO balsave.users DEFAULT VALUES RETURNING id").fetchone()[0]
+        self.owner = self.db.execute("INSERT INTO salvalor.users DEFAULT VALUES RETURNING id").fetchone()[0]
+        self.other = self.db.execute("INSERT INTO salvalor.users DEFAULT VALUES RETURNING id").fetchone()[0]
         self.category = category_store.create_category(self.db, self.owner, "Escritório")
         self.draft = {"categoryId": self.category["id"], "description": "Loja", "matchType": "contains",
                       "accountId": str(uuid4()), "priority": 25, "applyToHistory": False}
@@ -53,7 +53,7 @@ class CategoryRuleStoreTests(TestCase):
             category_rule_store.save_rule(self.db, self.other, {**candidate, "id": saved["id"]})
         with self.assertRaises(ForeignKeyViolation), self.db.transaction():
             self.db.execute(
-                """INSERT INTO balsave.category_rules (user_id, category_id, description, match_type)
+                """INSERT INTO salvalor.category_rules (user_id, category_id, description, match_type)
                 VALUES (%s, %s, 'Loja', 'exact')""", (self.other, self.category["id"]),
             )
 
@@ -78,12 +78,12 @@ class CategoryRuleStoreTests(TestCase):
 
     def test_database_bounds_and_application_role_privileges(self):
         with self.db.transaction():
-            self.db.execute("SET LOCAL ROLE balsave_app")
+            self.db.execute("SET LOCAL ROLE salvalor_app")
             saved = self.save()
             self.assertEqual(saved["description"], "Loja")
             for column, value in (("priority", 0), ("match_type", "regex"), ("description", "")):
                 with self.subTest(column=column), self.assertRaises(CheckViolation), self.db.transaction():
-                    self.db.execute(f"UPDATE balsave.category_rules SET {column} = %s WHERE id = %s", (value, saved["id"]))
+                    self.db.execute(f"UPDATE salvalor.category_rules SET {column} = %s WHERE id = %s", (value, saved["id"]))
 
     def test_saved_rule_survives_a_new_connection(self):
         self.addCleanup(self.delete_committed_fixture)
@@ -95,6 +95,6 @@ class CategoryRuleStoreTests(TestCase):
     def delete_committed_fixture(self):
         self.db.rollback()
         with self.db.transaction():
-            self.db.execute("DELETE FROM balsave.category_rules WHERE user_id IN (%s, %s)", (self.owner, self.other))
-            self.db.execute("DELETE FROM balsave.categories WHERE user_id IN (%s, %s)", (self.owner, self.other))
-            self.db.execute("DELETE FROM balsave.users WHERE id IN (%s, %s)", (self.owner, self.other))
+            self.db.execute("DELETE FROM salvalor.category_rules WHERE user_id IN (%s, %s)", (self.owner, self.other))
+            self.db.execute("DELETE FROM salvalor.categories WHERE user_id IN (%s, %s)", (self.owner, self.other))
+            self.db.execute("DELETE FROM salvalor.users WHERE id IN (%s, %s)", (self.owner, self.other))

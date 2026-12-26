@@ -38,7 +38,7 @@ function Icon({ name }: { name: string }) {
     moon: <path d="M20.8 14A8.9 8.9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z" />,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
   };
-  return <svg className="balsave-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+  return <svg className="salvalor-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
 export function Header({ signedIn, showNavigation, showHomeSignIn }: {
@@ -56,19 +56,19 @@ export function Header({ signedIn, showNavigation, showHomeSignIn }: {
   const links = (mobile: boolean) => sections.filter(section => !mobile || mobilePrimaryRoutes.includes(section.href))
     .map(section => <NavigationGroup key={section.href} section={section} pathname={pathname} search={search} mobile={mobile} />);
   return <>
-    <header className="balsave-header">
-      <div className="balsave-shell balsave-header-inner">
-        <Link href="/" className="balsave-brand" aria-label="SalValor, visão geral">
+    <header className="salvalor-header">
+      <div className="salvalor-shell salvalor-header-inner">
+        <Link href="/" className="salvalor-brand" aria-label="SalValor, visão geral">
           <span className="salvalor-brand-full"><Brand /></span><span className="salvalor-brand-compact"><Brand compact /></span>
         </Link>
-        {showNavigation && <nav className="balsave-desktop-nav" aria-label="Navegação principal">{links(false)}</nav>}
-        <div className="balsave-header-tools">
-          <button className="balsave-theme-toggle" type="button" aria-label="Tema escuro" aria-pressed={dark} disabled={!ready}
+        {showNavigation && <nav className="salvalor-desktop-nav" aria-label="Navegação principal">{links(false)}</nav>}
+        <div className="salvalor-header-tools">
+          <button className="salvalor-theme-toggle" type="button" aria-label="Tema escuro" aria-pressed={dark} disabled={!ready}
             onClick={() => setMode(dark ? "light" : "dark")}>
-            <span className="balsave-theme-moon"><Icon name="moon" /></span>
-            <span className="balsave-theme-sun"><Icon name="sun" /></span>
+            <span className="salvalor-theme-moon"><Icon name="moon" /></span>
+            <span className="salvalor-theme-sun"><Icon name="sun" /></span>
           </button>
-          {(signedIn || (ready && showHomeSignIn && pathname !== "/acesso")) && <details className="balsave-profile" key={pathname}
+          {(signedIn || (ready && showHomeSignIn && pathname !== "/acesso")) && <details className="salvalor-profile" key={pathname}
             onBlur={event => {
               if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
             }}
@@ -78,8 +78,8 @@ export function Header({ signedIn, showNavigation, showHomeSignIn }: {
                 event.currentTarget.open = false;
               }
             }}>
-            <summary className="balsave-avatar" aria-label="Minha conta"><Icon name="profile" /></summary>
-            <div className="balsave-profile-links">
+            <summary className="salvalor-avatar" aria-label="Minha conta"><Icon name="profile" /></summary>
+            <div className="salvalor-profile-links">
               {!signedIn && <Link href="/acesso">Entrar</Link>}
               {signedIn && <SignOutForm />}
             </div>
@@ -87,7 +87,7 @@ export function Header({ signedIn, showNavigation, showHomeSignIn }: {
         </div>
       </div>
     </header>
-    {showNavigation && <nav className="balsave-mobile-nav" aria-label="Navegação principal">
+    {showNavigation && <nav className="salvalor-mobile-nav" aria-label="Navegação principal">
       {links(true)}
       <details className="salvalor-more" key={pathname} onBlur={event => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
@@ -97,7 +97,7 @@ export function Header({ signedIn, showNavigation, showHomeSignIn }: {
           event.currentTarget.open = false;
         }
       }}>
-        <summary><span className="balsave-nav-icon-wrap"><Icon name="more" /></span>Mais</summary>
+        <summary><span className="salvalor-nav-icon-wrap"><Icon name="more" /></span>Mais</summary>
         <div className="salvalor-more-menu">
           {sections.flatMap(section => section.routes.filter(route => !mobilePrimaryRoutes.includes(route)).map(route =>
             <Link key={route} href={route} aria-current={pathname === route ? "page" : undefined}>{subrouteLabels[route] ?? section.label}</Link>))}
@@ -120,7 +120,7 @@ function NavigationGroup({ section, pathname, search, mobile }: {
   return <div className="salvalor-nav-group">
     <div className="salvalor-nav-row">
       <Link href={section.href} aria-current={(mobile || !tabs.length) && pathname === section.href ? "page" : undefined} data-active={active || undefined}>
-        <span className="balsave-nav-icon-wrap"><Icon name={section.icon} /></span>
+        <span className="salvalor-nav-icon-wrap"><Icon name={section.icon} /></span>
         <span>{mobile ? section.mobile : section.label}</span>
         <NavigationPending />
       </Link>

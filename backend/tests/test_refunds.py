@@ -8,18 +8,18 @@ import psycopg
 from psycopg.errors import CheckViolation, SerializationFailure
 
 
-DATABASE_URL = os.getenv("BALSAVE_TEST_DATABASE_URL")
+DATABASE_URL = os.getenv("SALVALOR_TEST_DATABASE_URL")
 
 
-@skipUnless(DATABASE_URL, "Set BALSAVE_TEST_DATABASE_URL to a migrated test database.")
+@skipUnless(DATABASE_URL, "Set SALVALOR_TEST_DATABASE_URL to a migrated test database.")
 class RefundTests(TestCase):
     def setUp(self) -> None:
         self.db = psycopg.connect(DATABASE_URL)
         self.addCleanup(self.db.close)
-        self.user = self.db.execute("INSERT INTO balsave.users DEFAULT VALUES RETURNING id").fetchone()[0]
+        self.user = self.db.execute("INSERT INTO salvalor.users DEFAULT VALUES RETURNING id").fetchone()[0]
         self.account = self.db.execute(
             """
-            INSERT INTO balsave.accounts (user_id, name, kind, currency)
+            INSERT INTO salvalor.accounts (user_id, name, kind, currency)
             VALUES (%s, 'Test account', 'credit_card', 'BRL') RETURNING id
             """,
             (self.user,),
@@ -35,7 +35,7 @@ class RefundTests(TestCase):
     ) -> UUID:
         return self.db.execute(
             """
-            INSERT INTO balsave.transactions
+            INSERT INTO salvalor.transactions
                 (user_id, account_id, occurred_on, description, amount, currency, direction, status, kind)
             VALUES (%s, %s, '2026-11-01', 'Test entry', %s, %s, %s, %s, %s) RETURNING id
             """,
@@ -45,7 +45,7 @@ class RefundTests(TestCase):
     def link(self, db: psycopg.Connection, credit: UUID, expense: UUID) -> None:
         db.execute(
             """
-            INSERT INTO balsave.refunds (refund_transaction_id, user_id, expense_transaction_id)
+            INSERT INTO salvalor.refunds (refund_transaction_id, user_id, expense_transaction_id)
             VALUES (%s, %s, %s)
             """,
             (credit, self.user, expense),
@@ -59,8 +59,8 @@ class RefundTests(TestCase):
         total = self.db.execute(
             """
             SELECT sum(transactions.amount)
-            FROM balsave.refunds
-            JOIN balsave.transactions ON transactions.id = refunds.refund_transaction_id
+            FROM salvalor.refunds
+            JOIN salvalor.transactions ON transactions.id = refunds.refund_transaction_id
             WHERE refunds.expense_transaction_id = %s
             """,
             (expense,),
@@ -71,7 +71,7 @@ class RefundTests(TestCase):
             self.link(self.db, self.transaction("0.000001"), expense)
 
         with self.assertRaises(CheckViolation), self.db.transaction():
-            self.db.execute("UPDATE balsave.transactions SET amount = 0.30 WHERE id = %s", (expense,))
+            self.db.execute("UPDATE salvalor.transactions SET amount = 0.30 WHERE id = %s", (expense,))
 
     def test_refund_must_be_a_posted_credit_in_the_expense_currency(self) -> None:
         expense = self.transaction("100", "debit", "expense")
@@ -87,7 +87,7 @@ class RefundTests(TestCase):
         credit = self.transaction("10")
         self.link(self.db, credit, expense)
         with self.assertRaises(CheckViolation), self.db.transaction():
-            self.db.execute("UPDATE balsave.transactions SET currency = 'USD' WHERE id = %s", (credit,))
+            self.db.execute("UPDATE salvalor.transactions SET currency = 'USD' WHERE id = %s", (credit,))
 
     def test_concurrent_refunds_cannot_exceed_the_expense(self) -> None:
         self.addCleanup(self.delete_committed_owner)
@@ -104,7 +104,7 @@ class RefundTests(TestCase):
         with psycopg.connect(DATABASE_URL) as second, ThreadPoolExecutor(max_workers=1) as executor:
             second.isolation_level = isolation
             second.execute("SET LOCAL statement_timeout = '5s'")
-            second.execute("SELECT id FROM balsave.transactions WHERE id = %s", (expense,))
+            second.execute("SELECT id FROM salvalor.transactions WHERE id = %s", (expense,))
             with self.db.transaction():
                 self.link(self.db, first_credit, expense)
                 attempt = executor.submit(self.link, second, second_credit, expense)
@@ -117,9 +117,9 @@ class RefundTests(TestCase):
         self.db.rollback()
         with self.db.transaction():
             for query in (
-                "DELETE FROM balsave.refunds WHERE user_id = %s",
-                "DELETE FROM balsave.transactions WHERE user_id = %s",
-                "DELETE FROM balsave.accounts WHERE user_id = %s",
-                "DELETE FROM balsave.users WHERE id = %s",
+                "DELETE FROM salvalor.refunds WHERE user_id = %s",
+                "DELETE FROM salvalor.transactions WHERE user_id = %s",
+                "DELETE FROM salvalor.accounts WHERE user_id = %s",
+                "DELETE FROM salvalor.users WHERE id = %s",
             ):
                 self.db.execute(query, (self.user,))

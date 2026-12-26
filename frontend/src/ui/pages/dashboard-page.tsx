@@ -172,7 +172,7 @@ export function DashboardPage() {
     ? cards.usedCents / cards.limitCents : null;
 
   return (
-    <main className="balsave-shell dashboard-layout">
+    <main className="salvalor-shell dashboard-layout">
       <PageHeading title="Visão geral" description="Acompanhe suas contas, seus gastos e a evolução do saldo."
         controls={<div className="report-filters report-heading-filters">
           <ReportPeriodSelect value={month} options={planningMonthOptions}

@@ -65,7 +65,7 @@ class Projection(BaseModel):
 def resources(connection, owner, today):
     """Return owner resources with conservative overlap and data-availability flags."""
     items = tuple(row[0] for row in connection.execute(
-        "SELECT item_id FROM balsave.pluggy_connections WHERE user_id=%s ORDER BY created_at,item_id", (owner,)).fetchall())
+        "SELECT item_id FROM salvalor.pluggy_connections WHERE user_id=%s ORDER BY created_at,item_id", (owner,)).fetchall())
     manual = net_worth_api.manual_components(connection, owner, today)
     remote = []
     candidates = []
@@ -135,7 +135,7 @@ def compile_resources(manual, remote, candidates, failed, today, labels=None):
 
 
 def lock(connection, owner):
-    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"balsave:goal-allocations:{owner}",))
+    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"salvalor:goal-allocations:{owner}",))
 
 
 @router.get("")
@@ -145,8 +145,8 @@ def list_goals(owner: UUID = Depends(auth.require_user)):
         with owner_snapshot_lock(owner), database.connect() as connection:
             connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             available, incomplete = resources(connection, owner, day)
-            goal_rows = connection.execute("SELECT id,name,target_cents,target_date,emergency FROM balsave.goals WHERE user_id=%s ORDER BY emergency DESC,name,id", (owner,)).fetchall()
-            allocations = connection.execute("SELECT goal_id,resource_id,amount_cents,liquidity_days FROM balsave.goal_allocations WHERE user_id=%s", (owner,)).fetchall()
+            goal_rows = connection.execute("SELECT id,name,target_cents,target_date,emergency FROM salvalor.goals WHERE user_id=%s ORDER BY emergency DESC,name,id", (owner,)).fetchall()
+            allocations = connection.execute("SELECT goal_id,resource_id,amount_cents,liquidity_days FROM salvalor.goal_allocations WHERE user_id=%s", (owner,)).fetchall()
     except (KeyError, ValueError, psycopg.Error, investment_store.InvestmentError):
         raise HTTPException(status_code=503, detail="Could not load goals") from None
     totals = {}
@@ -181,7 +181,7 @@ def save_goal(payload: Goal, owner: UUID = Depends(auth.require_user)):
     try:
         with database.connect() as connection:
             lock(connection, owner)
-            connection.execute("""INSERT INTO balsave.goals (user_id,id,name,target_cents,target_date,emergency)
+            connection.execute("""INSERT INTO salvalor.goals (user_id,id,name,target_cents,target_date,emergency)
                 VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (user_id,id) DO UPDATE SET
                 name=EXCLUDED.name,target_cents=EXCLUDED.target_cents,target_date=EXCLUDED.target_date,emergency=EXCLUDED.emergency""",
                 (owner,payload.id,payload.name,payload.targetCents,payload.targetDate,payload.emergency))
@@ -198,16 +198,16 @@ def save_allocation(payload: Allocation, owner: UUID = Depends(auth.require_user
     try:
         with owner_snapshot_lock(owner), database.connect() as connection:
             lock(connection, owner)
-            if not connection.execute("SELECT 1 FROM balsave.goals WHERE user_id=%s AND id=%s", (owner, payload.goalId)).fetchone():
+            if not connection.execute("SELECT 1 FROM salvalor.goals WHERE user_id=%s AND id=%s", (owner, payload.goalId)).fetchone():
                 raise HTTPException(status_code=404, detail="Goal unavailable")
             if payload.amountCents == 0:
-                connection.execute("DELETE FROM balsave.goal_allocations WHERE user_id=%s AND goal_id=%s AND resource_id=%s", (owner,payload.goalId,payload.resourceId))
+                connection.execute("DELETE FROM salvalor.goal_allocations WHERE user_id=%s AND goal_id=%s AND resource_id=%s", (owner,payload.goalId,payload.resourceId))
             else:
                 resource = resources(connection, owner, day)[0].get(payload.resourceId)
-                other = connection.execute("SELECT COALESCE(SUM(amount_cents),0) FROM balsave.goal_allocations WHERE user_id=%s AND resource_id=%s AND goal_id<>%s", (owner,payload.resourceId,payload.goalId)).fetchone()[0]
+                other = connection.execute("SELECT COALESCE(SUM(amount_cents),0) FROM salvalor.goal_allocations WHERE user_id=%s AND resource_id=%s AND goal_id<>%s", (owner,payload.resourceId,payload.goalId)).fetchone()[0]
                 if not resource or not resource["eligible"] or other + payload.amountCents > resource["amountCents"]:
                     raise HTTPException(status_code=409, detail="Resource balance is unavailable or insufficient")
-                connection.execute("""INSERT INTO balsave.goal_allocations (user_id,goal_id,resource_id,amount_cents,liquidity_days)
+                connection.execute("""INSERT INTO salvalor.goal_allocations (user_id,goal_id,resource_id,amount_cents,liquidity_days)
                     VALUES (%s,%s,%s,%s,%s) ON CONFLICT (user_id,goal_id,resource_id) DO UPDATE SET
                     amount_cents=EXCLUDED.amount_cents,liquidity_days=EXCLUDED.liquidity_days""",
                     (owner,payload.goalId,payload.resourceId,payload.amountCents,payload.liquidityDays))

@@ -126,7 +126,7 @@ const theme = createTheme({
   },
 });
 
-export function BalsaveThemeProvider({ children }: { children: ReactNode }) {
+export function SalValorThemeProvider({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />

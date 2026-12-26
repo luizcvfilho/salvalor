@@ -2,11 +2,11 @@ import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { createServer } from "node:http";
 import { Pool } from "pg";
 
-const password = "balsave-category-browser-tests-only-password";
-const internalSecret = "balsave-browser-tests-only-internal-secret";
+const password = "salvalor-category-browser-tests-only-password";
+const internalSecret = "salvalor-browser-tests-only-internal-secret";
 const emailDomain = "@category-e2e.example.test";
 const connectedUser = `browser-owner${emailDomain}`;
-const pool = new Pool({ connectionString: process.env.BALSAVE_TEST_DATABASE_URL });
+const pool = new Pool({ connectionString: process.env.SALVALOR_TEST_DATABASE_URL });
 const salt = randomBytes(16);
 const key = scryptSync(password, salt, 32, { N: 65536, r: 8, p: 2, maxmem: 80 * 2 ** 20 });
 const legacyHash = `scrypt-v1$${salt.toString("hex")}$${key.toString("hex")}`;
@@ -72,15 +72,15 @@ async function reset() {
   try {
     await connection.query("BEGIN");
     const removed = await connection.query(
-      'DELETE FROM balsave_identity."user" WHERE email LIKE $1 RETURNING owner_id', [`%${emailDomain}`],
+      'DELETE FROM salvalor_identity."user" WHERE email LIKE $1 RETURNING owner_id', [`%${emailDomain}`],
     );
-    await connection.query("DELETE FROM balsave.users WHERE id = ANY($1::uuid[])", [removed.rows.map(row => row.owner_id)]);
+    await connection.query("DELETE FROM salvalor.users WHERE id = ANY($1::uuid[])", [removed.rows.map(row => row.owner_id)]);
     const { rows: [identity] } = await connection.query(
-      'INSERT INTO balsave_identity."user" (email, name) VALUES ($1, $2) RETURNING id, owner_id',
+      'INSERT INTO salvalor_identity."user" (email, name) VALUES ($1, $2) RETURNING id, owner_id',
       [connectedUser, "Browser test owner"],
     );
     await connection.query(
-      `INSERT INTO balsave_identity.account ("accountId", "providerId", "userId", password)
+      `INSERT INTO salvalor_identity.account ("accountId", "providerId", "userId", password)
        VALUES ($1::uuid::text, 'credential', $1::uuid, $2)`, [identity.id, legacyHash],
     );
     await connection.query("COMMIT");
@@ -215,7 +215,7 @@ createServer(async (request, response) => {
     if (body.goalsTesting !== undefined) goalsTesting = body.goalsTesting;
     return respond(response, 200, { saved: true });
   }
-  if (request.headers["x-balsave-internal"] !== internalSecret) return respond(response, 403, { detail: "Internal access required" });
+  if (request.headers["x-salvalor-internal"] !== internalSecret) return respond(response, 403, { detail: "Internal access required" });
   if (request.url === "/_internal/auth/attempt") {
     if (body.password !== undefined || !body.email?.endsWith(emailDomain)) {
       return respond(response, 422, { detail: "Invalid test authentication attempt" });
@@ -226,8 +226,8 @@ createServer(async (request, response) => {
   const id = /^Bearer ([a-f0-9-]{36})$/.exec(request.headers.authorization ?? "")?.[1];
   if (!id) return respond(response, 401, { detail: "Authentication required" });
   const { rows: [session] } = await pool.query(
-    `SELECT identity.owner_id FROM balsave_identity.session AS session
-     JOIN balsave_identity."user" AS identity ON identity.id = session."userId"
+    `SELECT identity.owner_id FROM salvalor_identity.session AS session
+     JOIN salvalor_identity."user" AS identity ON identity.id = session."userId"
      WHERE session.id = $1 AND session."expiresAt" > now()`, [id],
   );
   if (!session) return respond(response, 401, { detail: "Authentication required" });

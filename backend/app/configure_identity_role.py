@@ -9,15 +9,15 @@ from app.database import connect_admin
 
 
 def main() -> None:
-    password = os.getenv("BALSAVE_IDENTITY_DB_PASSWORD")
+    password = os.getenv("SALVALOR_IDENTITY_DB_PASSWORD")
     if not password:
         return
 
     with connect_admin() as connection:
         verifier = connection.pgconn.encrypt_password(
-            password.encode(), b"balsave_identity", b"scram-sha-256",
+            password.encode(), b"salvalor_identity", b"scram-sha-256",
         ).decode()
-        connection.execute(sql.SQL("ALTER ROLE balsave_identity LOGIN PASSWORD {}").format(sql.Literal(verifier)))
+        connection.execute(sql.SQL("ALTER ROLE salvalor_identity LOGIN PASSWORD {}").format(sql.Literal(verifier)))
 
 
 if __name__ == "__main__":

@@ -9,9 +9,9 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("ALTER TABLE balsave.transaction_category_assignments ALTER COLUMN category_id DROP NOT NULL")
+    op.execute("ALTER TABLE salvalor.transaction_category_assignments ALTER COLUMN category_id DROP NOT NULL")
 
 
 def downgrade() -> None:
-    op.execute("DELETE FROM balsave.transaction_category_assignments WHERE category_id IS NULL")
-    op.execute("ALTER TABLE balsave.transaction_category_assignments ALTER COLUMN category_id SET NOT NULL")
+    op.execute("DELETE FROM salvalor.transaction_category_assignments WHERE category_id IS NULL")
+    op.execute("ALTER TABLE salvalor.transaction_category_assignments ALTER COLUMN category_id SET NOT NULL")

@@ -9,8 +9,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("GRANT DELETE ON balsave.tags TO balsave_app")
+    op.execute("GRANT DELETE ON salvalor.tags TO salvalor_app")
 
 
 def downgrade() -> None:
-    op.execute("REVOKE DELETE ON balsave.tags FROM balsave_app")
+    op.execute("REVOKE DELETE ON salvalor.tags FROM salvalor_app")

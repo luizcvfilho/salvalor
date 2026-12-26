@@ -10,9 +10,9 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
-        CREATE TABLE balsave.category_rules (
+        CREATE TABLE salvalor.category_rules (
             id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-            user_id uuid NOT NULL REFERENCES balsave.users (id),
+            user_id uuid NOT NULL REFERENCES salvalor.users (id),
             category_id uuid NOT NULL,
             description text NOT NULL CHECK (
                 char_length(btrim(description)) BETWEEN 1 AND 200
@@ -24,13 +24,13 @@ def upgrade() -> None:
             starts_on date,
             enabled boolean NOT NULL DEFAULT true,
             created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id, category_id) REFERENCES balsave.categories (user_id, id)
+            FOREIGN KEY (user_id, category_id) REFERENCES salvalor.categories (user_id, id)
         );
         CREATE INDEX category_rules_owner_priority_idx
-            ON balsave.category_rules (user_id, priority, created_at, id);
-        GRANT SELECT, INSERT, UPDATE, DELETE ON balsave.category_rules TO balsave_app;
+            ON salvalor.category_rules (user_id, priority, created_at, id);
+        GRANT SELECT, INSERT, UPDATE, DELETE ON salvalor.category_rules TO salvalor_app;
     """)
 
 
 def downgrade() -> None:
-    op.execute("DROP TABLE balsave.category_rules")
+    op.execute("DROP TABLE salvalor.category_rules")

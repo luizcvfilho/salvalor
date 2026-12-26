@@ -20,7 +20,7 @@ ENTRY_FIELDS = "id, account_id, category_id, occurred_on, description, (amount *
 
 
 def lock_owner(connection, owner: UUID, *, read_only: bool = False) -> None:
-    name = f"balsave:manual-ledger:{owner}"
+    name = f"salvalor:manual-ledger:{owner}"
     if read_only:
         connection.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))", (name,))
     else:
@@ -30,11 +30,11 @@ def lock_owner(connection, owner: UUID, *, read_only: bool = False) -> None:
 def read(connection, owner: UUID, as_of: date) -> dict:
     lock_owner(connection, owner, read_only=True)
     accounts = [Account(*row) for row in connection.execute(
-        f"SELECT {ACCOUNT_FIELDS} FROM balsave.accounts WHERE user_id = %s AND provider IS NULL AND currency = 'BRL' ORDER BY name, id",
+        f"SELECT {ACCOUNT_FIELDS} FROM salvalor.accounts WHERE user_id = %s AND provider IS NULL AND currency = 'BRL' ORDER BY name, id",
         (owner,),
     )]
     entries = [Entry(*row) for row in connection.execute(
-        f"""SELECT {ENTRY_FIELDS} FROM balsave.transactions
+        f"""SELECT {ENTRY_FIELDS} FROM salvalor.transactions
         WHERE user_id = %s AND account_id = ANY(%s) AND external_id IS NULL
             AND currency = 'BRL' AND status = 'posted' AND occurred_on <= %s
             AND kind IN ('expense', 'income', 'transfer')
@@ -42,7 +42,7 @@ def read(connection, owner: UUID, as_of: date) -> dict:
     )]
     data = manual_finance.project(accounts, entries, as_of)
     cash_ids = {str(row[0]) for row in connection.execute(
-        "SELECT cash_transaction_id FROM balsave.investment_movements WHERE user_id = %s AND cash_transaction_id IS NOT NULL", (owner,))}
+        "SELECT cash_transaction_id FROM salvalor.investment_movements WHERE user_id = %s AND cash_transaction_id IS NOT NULL", (owner,))}
     for entry in data["transactions"]:
         if entry["id"] in cash_ids:
             entry["internalTransfer"] = "investment"
@@ -52,7 +52,7 @@ def read(connection, owner: UUID, as_of: date) -> dict:
 
 def get_account(connection, owner: UUID, account_id: UUID) -> Account | None:
     row = connection.execute(
-        f"""SELECT {ACCOUNT_FIELDS} FROM balsave.accounts
+        f"""SELECT {ACCOUNT_FIELDS} FROM salvalor.accounts
         WHERE user_id = %s AND id = %s AND provider IS NULL AND currency = 'BRL'""", (owner, account_id),
     ).fetchone()
     return Account(*row) if row else None
@@ -71,8 +71,8 @@ def check_total(connection, owner: UUID) -> None:
     total, = connection.execute("""
         SELECT
             (SELECT COALESCE(sum(abs(opening_balance_cents::numeric) + COALESCE(limit_cents, 0)), 0)
-             FROM balsave.accounts WHERE user_id = %s AND provider IS NULL AND currency = 'BRL') +
-            (SELECT COALESCE(sum(amount * 100), 0) FROM balsave.transactions
+             FROM salvalor.accounts WHERE user_id = %s AND provider IS NULL AND currency = 'BRL') +
+            (SELECT COALESCE(sum(amount * 100), 0) FROM salvalor.transactions
              WHERE user_id = %s AND external_id IS NULL AND currency = 'BRL')
     """, (owner, owner)).fetchone()
     if total > MAX_CENTS:
@@ -94,7 +94,7 @@ def save_account(connection, owner: UUID, account_id: UUID, *, create: bool, kin
         if existing.kind != kind:
             raise LedgerError("account_kind_conflict")
         first_entry, = connection.execute(
-            "SELECT min(occurred_on) FROM balsave.transactions WHERE user_id = %s AND account_id = %s",
+            "SELECT min(occurred_on) FROM salvalor.transactions WHERE user_id = %s AND account_id = %s",
             (owner, account_id),
         ).fetchone()
         if first_entry and opening_on > first_entry:
@@ -106,7 +106,7 @@ def save_account(connection, owner: UUID, account_id: UUID, *, create: bool, kin
     metadata = (name, institution, opening_cents, opening_on, limit_cents, last_four, closing_day, due_day, payment_account_id)
     if create:
         row = connection.execute(
-            """INSERT INTO balsave.accounts (user_id, id, kind, currency, name, institution,
+            """INSERT INTO salvalor.accounts (user_id, id, kind, currency, name, institution,
                 opening_balance_cents, opening_balance_on, limit_cents, last_four, closing_day, due_day, payment_account_id)
             VALUES (%s, %s, %s, 'BRL', %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING RETURNING id""",
             (owner, account_id, kind, *metadata),
@@ -115,7 +115,7 @@ def save_account(connection, owner: UUID, account_id: UUID, *, create: bool, kin
             raise LedgerError("account_unavailable", 404)
     else:
         connection.execute(
-            """UPDATE balsave.accounts SET name = %s, institution = %s, opening_balance_cents = %s,
+            """UPDATE salvalor.accounts SET name = %s, institution = %s, opening_balance_cents = %s,
                 opening_balance_on = %s, limit_cents = %s, last_four = %s, closing_day = %s, due_day = %s, payment_account_id = %s
             WHERE user_id = %s AND id = %s""", (*metadata, owner, account_id),
         )
@@ -126,7 +126,7 @@ def has_unsettled_balance(connection, owner: UUID, account: Account) -> bool:
     net, pending = connection.execute(
         """SELECT COALESCE(sum(CASE direction WHEN 'credit' THEN amount ELSE -amount END)
             FILTER (WHERE status = 'posted'), 0) * 100, count(*) FILTER (WHERE status = 'pending')
-        FROM balsave.transactions WHERE user_id = %s AND account_id = %s AND currency = 'BRL'""",
+        FROM salvalor.transactions WHERE user_id = %s AND account_id = %s AND currency = 'BRL'""",
         (owner, account.id),
     ).fetchone()
     opening = account.opening_cents if account.kind == "bank" else -account.opening_cents
@@ -144,17 +144,17 @@ def archive_account(connection, owner: UUID, account_id: UUID, *, archived: bool
         if has_unsettled_balance(connection, owner, account):
             raise LedgerError("account_has_balance" if account.kind == "bank" else "card_has_balance")
         if connection.execute(
-            "SELECT 1 FROM balsave.accounts WHERE user_id = %s AND payment_account_id = %s AND archived_at IS NULL LIMIT 1",
+            "SELECT 1 FROM salvalor.accounts WHERE user_id = %s AND payment_account_id = %s AND archived_at IS NULL LIMIT 1",
             (owner, account_id),
         ).fetchone():
             raise LedgerError("account_used_for_payment")
     elif account.payment_account_id:
         payment_account = get_account(connection, owner, account.payment_account_id)
         if payment_account is None or payment_account.archived:
-            connection.execute("UPDATE balsave.accounts SET payment_account_id = NULL WHERE user_id = %s AND id = %s",
+            connection.execute("UPDATE salvalor.accounts SET payment_account_id = NULL WHERE user_id = %s AND id = %s",
                                (owner, account_id))
     connection.execute(
-        "UPDATE balsave.accounts SET archived_at = CASE WHEN %s THEN CURRENT_TIMESTAMP ELSE NULL END WHERE user_id = %s AND id = %s",
+        "UPDATE salvalor.accounts SET archived_at = CASE WHEN %s THEN CURRENT_TIMESTAMP ELSE NULL END WHERE user_id = %s AND id = %s",
         (archived, owner, account_id),
     )
 
@@ -165,21 +165,21 @@ def remove_account(connection, owner: UUID, account_id: UUID) -> None:
     if get_account(connection, owner, account_id) is None:
         raise LedgerError("account_unavailable", 404)
 
-    if connection.execute("""SELECT 1 FROM balsave.investment_movements m
-        JOIN balsave.transactions t ON t.user_id = m.user_id AND t.id = m.cash_transaction_id
+    if connection.execute("""SELECT 1 FROM salvalor.investment_movements m
+        JOIN salvalor.transactions t ON t.user_id = m.user_id AND t.id = m.cash_transaction_id
         WHERE t.user_id = %s AND t.account_id = %s LIMIT 1""", (owner, account_id)).fetchone():
         raise LedgerError("account_has_investment_movements")
 
     # A transfer's debit ID identifies both legs, regardless of the selected account.
     entries = connection.execute("""
         WITH movements AS (
-            SELECT COALESCE(manual_counterpart_of, id) AS id FROM balsave.transactions
+            SELECT COALESCE(manual_counterpart_of, id) AS id FROM salvalor.transactions
             WHERE user_id = %s AND account_id = %s
         )
         SELECT entry.id, entry.account_id,
             entry.external_id IS NOT NULL OR account.provider IS NOT NULL OR account.currency <> 'BRL'
-        FROM balsave.transactions AS entry
-        JOIN balsave.accounts AS account ON account.user_id = entry.user_id AND account.id = entry.account_id
+        FROM salvalor.transactions AS entry
+        JOIN salvalor.accounts AS account ON account.user_id = entry.user_id AND account.id = entry.account_id
         WHERE entry.user_id = %s AND (entry.id IN (SELECT id FROM movements)
             OR entry.manual_counterpart_of IN (SELECT id FROM movements))
     """, (owner, account_id, owner)).fetchall()
@@ -188,17 +188,17 @@ def remove_account(connection, owner: UUID, account_id: UUID) -> None:
     if entries:
         ids = [entry_id for entry_id, _, _ in entries]
         references = [str(entry_id) for entry_id in ids]
-        connection.execute("DELETE FROM balsave.transaction_tags WHERE user_id = %s AND entry_id = ANY(%s)", (owner, references))
-        connection.execute("DELETE FROM balsave.receivable_receipts WHERE user_id = %s AND (expense_id = ANY(%s) OR credit_id = ANY(%s))",
+        connection.execute("DELETE FROM salvalor.transaction_tags WHERE user_id = %s AND entry_id = ANY(%s)", (owner, references))
+        connection.execute("DELETE FROM salvalor.receivable_receipts WHERE user_id = %s AND (expense_id = ANY(%s) OR credit_id = ANY(%s))",
                            (owner, references, references))
-        connection.execute("DELETE FROM balsave.receivable_expectations WHERE user_id = %s AND expense_id = ANY(%s)", (owner, references))
-        connection.execute("""DELETE FROM balsave.refunds WHERE user_id = %s
+        connection.execute("DELETE FROM salvalor.receivable_expectations WHERE user_id = %s AND expense_id = ANY(%s)", (owner, references))
+        connection.execute("""DELETE FROM salvalor.refunds WHERE user_id = %s
             AND (expense_transaction_id = ANY(%s) OR refund_transaction_id = ANY(%s))""", (owner, ids, ids))
-        connection.execute("DELETE FROM balsave.transactions WHERE user_id = %s AND id = ANY(%s)", (owner, ids))
+        connection.execute("DELETE FROM salvalor.transactions WHERE user_id = %s AND id = ANY(%s)", (owner, ids))
 
-    connection.execute("UPDATE balsave.accounts SET payment_account_id = NULL WHERE user_id = %s AND payment_account_id = %s",
+    connection.execute("UPDATE salvalor.accounts SET payment_account_id = NULL WHERE user_id = %s AND payment_account_id = %s",
                        (owner, account_id))
-    connection.execute("DELETE FROM balsave.accounts WHERE user_id = %s AND id = %s", (owner, account_id))
+    connection.execute("DELETE FROM salvalor.accounts WHERE user_id = %s AND id = %s", (owner, account_id))
 
     for counterpart_id in {source_id for _, source_id, _ in entries} - {account_id}:
         counterpart = get_account(connection, owner, counterpart_id)
@@ -207,7 +207,7 @@ def remove_account(connection, owner: UUID, account_id: UUID) -> None:
 
 
 def get_entry(connection, owner: UUID, entry_id: UUID) -> Entry | None:
-    row = connection.execute(f"""SELECT {ENTRY_FIELDS} FROM balsave.transactions
+    row = connection.execute(f"""SELECT {ENTRY_FIELDS} FROM salvalor.transactions
         WHERE user_id = %s AND id = %s AND external_id IS NULL AND currency = 'BRL'
             AND status = 'posted' AND manual_counterpart_of IS NULL""", (owner, entry_id)).fetchone()
     return Entry(*row) if row else None
@@ -221,7 +221,7 @@ def save_movement(connection, owner: UUID, entry_id: UUID, *, create: bool, kind
     category_store.lock_owner(connection, owner)
     lock_owner(connection, owner)
     existing = get_entry(connection, owner, entry_id)
-    if connection.execute("SELECT 1 FROM balsave.investment_movements WHERE user_id = %s AND cash_transaction_id = %s", (owner, entry_id)).fetchone():
+    if connection.execute("SELECT 1 FROM salvalor.investment_movements WHERE user_id = %s AND cash_transaction_id = %s", (owner, entry_id)).fetchone():
         raise LedgerError("investment_movement", 409)
     direction = "credit" if kind == "income" else "debit"
     if create and existing:
@@ -230,7 +230,7 @@ def save_movement(connection, owner: UUID, entry_id: UUID, *, create: bool, kind
         if original != (account_id, category_id, occurred_on, description, amount_cents, direction, kind):
             raise LedgerError("create_conflict")
         if destination_id and not connection.execute(
-            "SELECT 1 FROM balsave.transactions WHERE user_id = %s AND manual_counterpart_of = %s AND account_id = %s",
+            "SELECT 1 FROM salvalor.transactions WHERE user_id = %s AND manual_counterpart_of = %s AND account_id = %s",
             (owner, entry_id, destination_id),
         ).fetchone():
             raise LedgerError("create_conflict")
@@ -242,8 +242,8 @@ def save_movement(connection, owner: UUID, entry_id: UUID, *, create: bool, kind
             raise LedgerError("movement_kind_conflict")
         if kind in ("expense", "income"):
             reference = str(entry_id)
-            planned, = connection.execute("SELECT COALESCE(sum(amount_cents), 0) FROM balsave.receivable_expectations WHERE user_id = %s AND expense_id = %s", (owner, reference)).fetchone()
-            linked = connection.execute("""SELECT expense_id, credit_id, amount_cents FROM balsave.receivable_receipts
+            planned, = connection.execute("SELECT COALESCE(sum(amount_cents), 0) FROM salvalor.receivable_expectations WHERE user_id = %s AND expense_id = %s", (owner, reference)).fetchone()
+            linked = connection.execute("""SELECT expense_id, credit_id, amount_cents FROM salvalor.receivable_receipts
                 WHERE user_id = %s AND (expense_id = %s OR credit_id = %s)""", (owner, reference, reference)).fetchall()
             if planned > amount_cents or any(credit == reference and amount > amount_cents for _, credit, amount in linked):
                 raise LedgerError("movement_has_receivables")
@@ -259,7 +259,7 @@ def save_movement(connection, owner: UUID, entry_id: UUID, *, create: bool, kind
         active_account(connection, owner, existing.account_id)
         if kind == "transfer":
             counterpart = connection.execute(
-                "SELECT account_id FROM balsave.transactions WHERE user_id = %s AND manual_counterpart_of = %s",
+                "SELECT account_id FROM salvalor.transactions WHERE user_id = %s AND manual_counterpart_of = %s",
                 (owner, entry_id),
             ).fetchone()
             if not counterpart:
@@ -276,7 +276,7 @@ def save_movement(connection, owner: UUID, entry_id: UUID, *, create: bool, kind
         raise LedgerError("movement_before_opening", 422)
     if category_id and (not existing or category_id != existing.category_id):
         if not connection.execute(
-            "SELECT 1 FROM balsave.categories WHERE user_id = %s AND id = %s AND archived_at IS NULL", (owner, category_id),
+            "SELECT 1 FROM salvalor.categories WHERE user_id = %s AND id = %s AND archived_at IS NULL", (owner, category_id),
         ).fetchone():
             raise LedgerError("category_unavailable", 404)
 
@@ -289,7 +289,7 @@ def save_movement(connection, owner: UUID, entry_id: UUID, *, create: bool, kind
     movement = (account_id, category_id, occurred_on, description, amount_cents, direction, invoice_due)
     if create:
         row = connection.execute(
-            """INSERT INTO balsave.transactions (user_id, id, kind, currency, status,
+            """INSERT INTO salvalor.transactions (user_id, id, kind, currency, status,
                 account_id, category_id, occurred_on, description, amount, direction, invoice_due_on)
             VALUES (%s, %s, %s, 'BRL', 'posted', %s, %s, %s, %s, %s::numeric / 100, %s, %s)
             ON CONFLICT (id) DO NOTHING RETURNING id""", (owner, entry_id, kind, *movement),
@@ -298,7 +298,7 @@ def save_movement(connection, owner: UUID, entry_id: UUID, *, create: bool, kind
             raise LedgerError("movement_unavailable", 404)
     else:
         connection.execute(
-            """UPDATE balsave.transactions SET account_id = %s, category_id = %s, occurred_on = %s,
+            """UPDATE salvalor.transactions SET account_id = %s, category_id = %s, occurred_on = %s,
                 category_unclassified = CASE WHEN category_id IS DISTINCT FROM %s THEN false ELSE category_unclassified END,
                 description = %s, amount = %s::numeric / 100, direction = %s, invoice_due_on = %s, updated_at = CURRENT_TIMESTAMP
             WHERE user_id = %s AND id = %s""", (account_id, category_id, occurred_on, category_id, description,
@@ -306,7 +306,7 @@ def save_movement(connection, owner: UUID, entry_id: UUID, *, create: bool, kind
         )
     if destination:
         connection.execute(
-            """INSERT INTO balsave.transactions (user_id, manual_counterpart_of, account_id, occurred_on, description, amount,
+            """INSERT INTO salvalor.transactions (user_id, manual_counterpart_of, account_id, occurred_on, description, amount,
                 kind, currency, status, direction)
             VALUES (%s, %s, %s, %s, %s, %s::numeric / 100, 'transfer', 'BRL', 'posted', 'credit')
             ON CONFLICT (user_id, manual_counterpart_of) DO UPDATE SET

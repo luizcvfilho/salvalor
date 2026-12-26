@@ -13,7 +13,7 @@ from app.manual_finance import invoice_due_on
 from tests.test_category_api import INTERNAL_SECRET, asgi_request
 
 
-DATABASE_URL = os.getenv("BALSAVE_TEST_DATABASE_URL")
+DATABASE_URL = os.getenv("SALVALOR_TEST_DATABASE_URL")
 
 
 class ManualFinanceTests(TestCase):
@@ -24,12 +24,12 @@ class ManualFinanceTests(TestCase):
         self.assertEqual(invoice_due_on(date(2026, 2, 28), 29, 31), date(2026, 2, 28))
 
 
-@skipUnless(DATABASE_URL, "Set BALSAVE_TEST_DATABASE_URL to a migrated isolated database.")
+@skipUnless(DATABASE_URL, "Set SALVALOR_TEST_DATABASE_URL to a migrated isolated database.")
 class ManualLedgerTests(TestCase):
     def setUp(self):
         self.users = []
         self.addCleanup(self.clean_users)
-        env = patch.dict(os.environ, {"BALSAVE_AUTH_SECRET": INTERNAL_SECRET})
+        env = patch.dict(os.environ, {"SALVALOR_AUTH_SECRET": INTERNAL_SECRET})
         connection = patch.object(database, "connect", side_effect=self.app_connection)
         for mock in (env, connection):
             mock.start()
@@ -40,11 +40,11 @@ class ManualLedgerTests(TestCase):
     def make_session(self):
         with psycopg.connect(DATABASE_URL) as connection:
             user, owner = connection.execute(
-                'INSERT INTO balsave_identity."user" (name, email) VALUES (%s, %s) RETURNING id, owner_id',
+                'INSERT INTO salvalor_identity."user" (name, email) VALUES (%s, %s) RETURNING id, owner_id',
                 ("Manual ledger test", f"{uuid4().hex}@ledger.test"),
             ).fetchone()
             token, = connection.execute(
-                'INSERT INTO balsave_identity.session ("userId", token, "expiresAt") VALUES (%s, %s, now() + interval \'1 hour\') RETURNING id',
+                'INSERT INTO salvalor_identity.session ("userId", token, "expiresAt") VALUES (%s, %s, now() + interval \'1 hour\') RETURNING id',
                 (user, uuid4().hex),
             ).fetchone()
         self.users.append(owner)
@@ -52,22 +52,22 @@ class ManualLedgerTests(TestCase):
 
     def app_connection(self):
         connection = psycopg.connect(DATABASE_URL)
-        connection.execute("SET ROLE balsave_app")
+        connection.execute("SET ROLE salvalor_app")
         return connection
 
     def clean_users(self):
         with psycopg.connect(DATABASE_URL) as connection:
-            connection.execute("DELETE FROM balsave.receivable_receipts WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.receivable_expectations WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.transaction_tags WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.tags WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.category_rules WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.transactions WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.accounts WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.pluggy_connections WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.categories WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute('DELETE FROM balsave_identity."user" WHERE owner_id = ANY(%s)', (self.users,))
-            connection.execute("DELETE FROM balsave.users WHERE id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.receivable_receipts WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.receivable_expectations WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.transaction_tags WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.tags WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.category_rules WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.transactions WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.accounts WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.pluggy_connections WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.categories WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute('DELETE FROM salvalor_identity."user" WHERE owner_id = ANY(%s)', (self.users,))
+            connection.execute("DELETE FROM salvalor.users WHERE id = ANY(%s)", (self.users,))
 
     def request(self, path, payload=None, token=None):
         token = self.token if token is None else token
@@ -155,7 +155,7 @@ class ManualLedgerTests(TestCase):
     def test_local_ledger_remains_visible_when_provider_is_unavailable(self):
         account = self.account("Conta local", 10_000)
         with psycopg.connect(DATABASE_URL) as connection:
-            connection.execute("INSERT INTO balsave.pluggy_connections (user_id, item_id) VALUES (%s, %s)", (self.owner, uuid4()))
+            connection.execute("INSERT INTO salvalor.pluggy_connections (user_id, item_id) VALUES (%s, %s)", (self.owner, uuid4()))
         with patch.object(pluggy_preview, "api_key", side_effect=pluggy.PluggyError("Test provider unavailable")):
             data = self.snapshot()
         self.assertTrue(data["manualLedgerAvailable"])
@@ -273,7 +273,7 @@ class ManualLedgerTests(TestCase):
         own = self.account("Minha conta", 1_000)
         foreign = self.account("Conta de outro usuário", token=self.other_token)
         with self.app_connection() as connection:
-            imported, = connection.execute("""INSERT INTO balsave.accounts (user_id, kind, name, currency, provider, external_id)
+            imported, = connection.execute("""INSERT INTO salvalor.accounts (user_id, kind, name, currency, provider, external_id)
                 VALUES (%s, 'bank', 'Imported', 'BRL', 'pluggy', %s) RETURNING id""", (self.owner, str(uuid4()))).fetchone()
         self.assertEqual(self.request("manual-account-remove", {"id": own}, token="")[0], 401)
         self.assertEqual(self.request("manual-account-remove", {"id": foreign})[0], 404)
@@ -284,7 +284,7 @@ class ManualLedgerTests(TestCase):
         self.assertEqual(self.snapshot()["accounts"], [])
         self.assertEqual([account["id"] for account in self.snapshot(self.other_token)["accounts"]], [foreign])
         with self.app_connection() as connection:
-            self.assertIsNotNone(connection.execute("SELECT id FROM balsave.accounts WHERE id = %s", (imported,)).fetchone())
+            self.assertIsNotNone(connection.execute("SELECT id FROM salvalor.accounts WHERE id = %s", (imported,)).fetchone())
 
     def test_cross_owner_references_are_rejected_at_api_and_database(self):
         own = self.account("Minha conta")
@@ -299,9 +299,9 @@ class ManualLedgerTests(TestCase):
         self.assertEqual(self.snapshot()["transactions"], [])
         self.assertEqual([account["id"] for account in self.snapshot()["accounts"]], [own])
         with self.assertRaises(psycopg.errors.ForeignKeyViolation), self.app_connection() as connection:
-            connection.execute("""INSERT INTO balsave.accounts (user_id, kind, name, currency, payment_account_id)
+            connection.execute("""INSERT INTO salvalor.accounts (user_id, kind, name, currency, payment_account_id)
                 VALUES (%s, 'credit_card', 'Cross-owner test', 'BRL', %s)""", (self.owner, UUID(foreign)))
         with self.assertRaises(psycopg.errors.ForeignKeyViolation), self.app_connection() as connection:
-            connection.execute("""INSERT INTO balsave.transactions (user_id, account_id, occurred_on, description, amount, currency,
+            connection.execute("""INSERT INTO salvalor.transactions (user_id, account_id, occurred_on, description, amount, currency,
                 direction, status, kind) VALUES (%s, %s, '2024-01-02', 'Cross-owner test', 1, 'BRL', 'debit', 'posted', 'expense')""",
                 (self.owner, UUID(foreign)))

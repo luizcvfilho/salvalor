@@ -54,12 +54,12 @@ class Match(MonthInput):
 
 
 def lock(connection, owner: UUID) -> None:
-    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"balsave:fixed-expenses:{owner}",))
+    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"salvalor:fixed-expenses:{owner}",))
 
 
 def expense_at(connection, owner: UUID, expense_id: UUID, month):
     return connection.execute("""SELECT name, reference_id, reference_name, amount_cents, due_day, archived
-        FROM balsave.fixed_expense_versions WHERE user_id = %s AND expense_id = %s AND month <= %s
+        FROM salvalor.fixed_expense_versions WHERE user_id = %s AND expense_id = %s AND month <= %s
         ORDER BY month DESC LIMIT 1""", (owner, expense_id, month)).fetchone()
 
 
@@ -73,13 +73,13 @@ def list_expenses(month: str, owner: UUID = Depends(auth.require_user)):
         with database.connect() as connection:
             rows = connection.execute("""SELECT DISTINCT ON (v.expense_id) v.expense_id, v.name, v.reference_id,
                 v.reference_name, v.amount_cents, v.due_day, v.archived, m.entry_id
-                FROM balsave.fixed_expense_versions v LEFT JOIN balsave.fixed_expense_matches m
+                FROM salvalor.fixed_expense_versions v LEFT JOIN salvalor.fixed_expense_matches m
                 ON m.user_id = v.user_id AND m.expense_id = v.expense_id AND m.month = %s
                 WHERE v.user_id = %s AND v.month <= %s ORDER BY v.expense_id, v.month DESC""",
                 (parsed, owner, parsed)).fetchall()
-            history = connection.execute("""SELECT expense_id, entry_id, action, changed_at, id FROM balsave.fixed_expense_match_history
+            history = connection.execute("""SELECT expense_id, entry_id, action, changed_at, id FROM salvalor.fixed_expense_match_history
                 WHERE user_id = %s AND month = %s ORDER BY changed_at, id""", (owner, parsed)).fetchall()
-            allocated = connection.execute("SELECT entry_id FROM balsave.fixed_expense_matches WHERE user_id = %s", (owner,)).fetchall()
+            allocated = connection.execute("SELECT entry_id FROM salvalor.fixed_expense_matches WHERE user_id = %s", (owner,)).fetchall()
     except (KeyError, psycopg.Error):
         raise HTTPException(status_code=503, detail="Could not load fixed expenses") from None
     return preview.response({"expenses": [{"id": str(r[0]), "name": r[1], "referenceId": r[2], "referenceName": r[3],
@@ -104,8 +104,8 @@ def save_expense(payload: Expense, owner: UUID = Depends(auth.require_user)):
                 reference_name = reference["name"]
             expense_id = payload.id or uuid4()
             if not payload.id:
-                connection.execute("INSERT INTO balsave.fixed_expenses (user_id, id) VALUES (%s, %s)", (owner, expense_id))
-            connection.execute("""INSERT INTO balsave.fixed_expense_versions
+                connection.execute("INSERT INTO salvalor.fixed_expenses (user_id, id) VALUES (%s, %s)", (owner, expense_id))
+            connection.execute("""INSERT INTO salvalor.fixed_expense_versions
                 (user_id, expense_id, month, name, reference_id, reference_name, amount_cents, due_day, archived)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (user_id, expense_id, month) DO UPDATE SET name = EXCLUDED.name,
@@ -122,11 +122,11 @@ def delete_expense(payload: ExpenseId, owner: UUID = Depends(auth.require_user))
     try:
         with database.connect() as connection:
             lock(connection, owner)
-            if not connection.execute("SELECT 1 FROM balsave.fixed_expenses WHERE user_id = %s AND id = %s", (owner, payload.id)).fetchone():
+            if not connection.execute("SELECT 1 FROM salvalor.fixed_expenses WHERE user_id = %s AND id = %s", (owner, payload.id)).fetchone():
                 raise HTTPException(status_code=404, detail="Fixed expense is unavailable")
             for table in ("fixed_expense_match_history", "fixed_expense_matches", "fixed_expense_versions"):
-                connection.execute(f"DELETE FROM balsave.{table} WHERE user_id = %s AND expense_id = %s", (owner, payload.id))
-            connection.execute("DELETE FROM balsave.fixed_expenses WHERE user_id = %s AND id = %s", (owner, payload.id))
+                connection.execute(f"DELETE FROM salvalor.{table} WHERE user_id = %s AND expense_id = %s", (owner, payload.id))
+            connection.execute("DELETE FROM salvalor.fixed_expenses WHERE user_id = %s AND id = %s", (owner, payload.id))
     except (KeyError, psycopg.Error):
         raise HTTPException(status_code=503, detail="Could not delete fixed expense") from None
     return preview.response({"deleted": True})
@@ -141,7 +141,7 @@ def save_match(payload: Match, owner: UUID = Depends(auth.require_user)):
             expense = expense_at(connection, owner, payload.expenseId, month)
             if not expense or expense[5]:
                 raise HTTPException(status_code=404, detail="Fixed expense is unavailable")
-            current = connection.execute("SELECT entry_id FROM balsave.fixed_expense_matches WHERE user_id = %s AND expense_id = %s AND month = %s",
+            current = connection.execute("SELECT entry_id FROM salvalor.fixed_expense_matches WHERE user_id = %s AND expense_id = %s AND month = %s",
                 (owner, payload.expenseId, month)).fetchone()
             old = current[0] if current else None
             if old != payload.previousEntryId:
@@ -152,14 +152,14 @@ def save_match(payload: Match, owner: UUID = Depends(auth.require_user)):
                 entry = receivable_api.available(receivable_api.snapshot(owner, connection), payload.entryId, ("expense",))
                 if entry["date"][:7] != payload.month:
                     raise HTTPException(status_code=422, detail="The transaction must belong to the selected month")
-                if connection.execute("SELECT 1 FROM balsave.fixed_expense_matches WHERE user_id = %s AND entry_id = %s", (owner, payload.entryId)).fetchone():
+                if connection.execute("SELECT 1 FROM salvalor.fixed_expense_matches WHERE user_id = %s AND entry_id = %s", (owner, payload.entryId)).fetchone():
                     raise HTTPException(status_code=409, detail="Transaction is already allocated")
             if old:
-                connection.execute("DELETE FROM balsave.fixed_expense_matches WHERE user_id = %s AND expense_id = %s AND month = %s", (owner, payload.expenseId, month))
-                connection.execute("INSERT INTO balsave.fixed_expense_match_history (user_id, expense_id, month, entry_id, action) VALUES (%s, %s, %s, %s, 'unlinked')", (owner, payload.expenseId, month, old))
+                connection.execute("DELETE FROM salvalor.fixed_expense_matches WHERE user_id = %s AND expense_id = %s AND month = %s", (owner, payload.expenseId, month))
+                connection.execute("INSERT INTO salvalor.fixed_expense_match_history (user_id, expense_id, month, entry_id, action) VALUES (%s, %s, %s, %s, 'unlinked')", (owner, payload.expenseId, month, old))
             if payload.entryId:
-                connection.execute("INSERT INTO balsave.fixed_expense_matches (user_id, expense_id, month, entry_id) VALUES (%s, %s, %s, %s)", (owner, payload.expenseId, month, payload.entryId))
-                connection.execute("INSERT INTO balsave.fixed_expense_match_history (user_id, expense_id, month, entry_id, action) VALUES (%s, %s, %s, %s, 'linked')", (owner, payload.expenseId, month, payload.entryId))
+                connection.execute("INSERT INTO salvalor.fixed_expense_matches (user_id, expense_id, month, entry_id) VALUES (%s, %s, %s, %s)", (owner, payload.expenseId, month, payload.entryId))
+                connection.execute("INSERT INTO salvalor.fixed_expense_match_history (user_id, expense_id, month, entry_id, action) VALUES (%s, %s, %s, %s, 'linked')", (owner, payload.expenseId, month, payload.entryId))
     except (KeyError, psycopg.Error, pluggy.PluggyError):
         raise HTTPException(status_code=503, detail="Could not save fixed expense match") from None
     return preview.response({"saved": True})

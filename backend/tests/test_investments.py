@@ -80,9 +80,9 @@ class InvestmentIntegrationTests(ManualLedgerTests):
     def clean_users(self):
         import psycopg
         with psycopg.connect(DATABASE_URL) as connection:
-            connection.execute("DELETE FROM balsave.investment_prices WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.investment_movements WHERE user_id = ANY(%s)", (self.users,))
-            connection.execute("DELETE FROM balsave.investment_assets WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.investment_prices WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.investment_movements WHERE user_id = ANY(%s)", (self.users,))
+            connection.execute("DELETE FROM salvalor.investment_assets WHERE user_id = ANY(%s)", (self.users,))
         super().clean_users()
 
     def test_owned_portfolio_cash_and_dates(self):

@@ -22,15 +22,15 @@ class TagLimitReached(ValueError):
 
 def list_tags(connection, owner: UUID) -> list[dict]:
     return [{"id": str(row[0]), "name": row[1]} for row in connection.execute(
-        "SELECT id, name FROM balsave.tags WHERE user_id = %s ORDER BY name, id", (owner,),
+        "SELECT id, name FROM salvalor.tags WHERE user_id = %s ORDER BY name, id", (owner,),
     ).fetchall()]
 
 
 def catalog(connection, owner: UUID) -> dict:
     rows = connection.execute(
         """SELECT tags.id, tags.name, count(assignments.entry_id)
-        FROM balsave.tags AS tags
-        LEFT JOIN balsave.transaction_tags AS assignments
+        FROM salvalor.tags AS tags
+        LEFT JOIN salvalor.transaction_tags AS assignments
             ON assignments.user_id = tags.user_id AND assignments.tag_id = tags.id
         WHERE tags.user_id = %s
         GROUP BY tags.id, tags.name
@@ -62,7 +62,7 @@ def apply_tags(connection, owner: UUID, data: dict) -> dict:
     data["tags"] = list_tags(connection, owner)
     assignments: dict[str, list[str]] = {}
     for entry_id, tag_id in connection.execute(
-        "SELECT entry_id, tag_id FROM balsave.transaction_tags WHERE user_id = %s ORDER BY tag_id", (owner,),
+        "SELECT entry_id, tag_id FROM salvalor.transaction_tags WHERE user_id = %s ORDER BY tag_id", (owner,),
     ).fetchall():
         assignments.setdefault(entry_id, []).append(str(tag_id))
     for entry in data["transactions"]:
@@ -75,7 +75,7 @@ def apply_tags(connection, owner: UUID, data: dict) -> dict:
 
 def create(connection, owner: UUID, name: str) -> dict:
     try:
-        row = connection.execute("INSERT INTO balsave.tags (user_id, name) VALUES (%s, %s) RETURNING id, name", (owner, name)).fetchone()
+        row = connection.execute("INSERT INTO salvalor.tags (user_id, name) VALUES (%s, %s) RETURNING id, name", (owner, name)).fetchone()
     except psycopg.errors.UniqueViolation:
         raise TagConflict from None
     return {"id": str(row[0]), "name": row[1]}
@@ -83,7 +83,7 @@ def create(connection, owner: UUID, name: str) -> dict:
 
 def update(connection, owner: UUID, tag_id: UUID, name: str) -> dict:
     try:
-        row = connection.execute("UPDATE balsave.tags SET name = %s WHERE user_id = %s AND id = %s RETURNING id, name", (name, owner, tag_id)).fetchone()
+        row = connection.execute("UPDATE salvalor.tags SET name = %s WHERE user_id = %s AND id = %s RETURNING id, name", (name, owner, tag_id)).fetchone()
     except psycopg.errors.UniqueViolation:
         raise TagConflict from None
     if row is None:
@@ -92,23 +92,23 @@ def update(connection, owner: UUID, tag_id: UUID, name: str) -> dict:
 
 
 def _lock_assignments(connection, owner: UUID) -> None:
-    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"balsave:tags:{owner}",))
+    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"salvalor:tags:{owner}",))
 
 
 def assign(connection, owner: UUID, entry_id: str, tag_ids: list[UUID]) -> None:
     _lock_assignments(connection, owner)
-    rows = connection.execute("SELECT id FROM balsave.tags WHERE user_id = %s AND id = ANY(%s)", (owner, tag_ids)).fetchall()
+    rows = connection.execute("SELECT id FROM salvalor.tags WHERE user_id = %s AND id = ANY(%s)", (owner, tag_ids)).fetchall()
     if len(rows) != len(tag_ids):
         raise TagNotFound
-    connection.execute("DELETE FROM balsave.transaction_tags WHERE user_id = %s AND entry_id = %s", (owner, entry_id))
+    connection.execute("DELETE FROM salvalor.transaction_tags WHERE user_id = %s AND entry_id = %s", (owner, entry_id))
     for tag_id in tag_ids:
-        connection.execute("INSERT INTO balsave.transaction_tags (user_id, entry_id, tag_id) VALUES (%s, %s, %s)", (owner, entry_id, tag_id))
+        connection.execute("INSERT INTO salvalor.transaction_tags (user_id, entry_id, tag_id) VALUES (%s, %s, %s)", (owner, entry_id, tag_id))
 
 
 def delete(connection, owner: UUID, tag_id: UUID) -> None:
     _lock_assignments(connection, owner)
     row = connection.execute(
-        "DELETE FROM balsave.tags WHERE user_id = %s AND id = %s RETURNING id",
+        "DELETE FROM salvalor.tags WHERE user_id = %s AND id = %s RETURNING id",
         (owner, tag_id),
     ).fetchone()
     if row is None:
@@ -117,18 +117,18 @@ def delete(connection, owner: UUID, tag_id: UUID) -> None:
 
 def set_assignment(connection, owner: UUID, entry_id: str, tag_id: UUID, assigned: bool) -> None:
     _lock_assignments(connection, owner)
-    if connection.execute("SELECT 1 FROM balsave.tags WHERE user_id = %s AND id = %s", (owner, tag_id)).fetchone() is None:
+    if connection.execute("SELECT 1 FROM salvalor.tags WHERE user_id = %s AND id = %s", (owner, tag_id)).fetchone() is None:
         raise TagNotFound
     if not assigned:
-        connection.execute("DELETE FROM balsave.transaction_tags WHERE user_id = %s AND entry_id = %s AND tag_id = %s", (owner, entry_id, tag_id))
+        connection.execute("DELETE FROM salvalor.transaction_tags WHERE user_id = %s AND entry_id = %s AND tag_id = %s", (owner, entry_id, tag_id))
         return
     count, already_assigned = connection.execute(
         """SELECT count(*), count(*) FILTER (WHERE tag_id = %s)
-        FROM balsave.transaction_tags WHERE user_id = %s AND entry_id = %s""",
+        FROM salvalor.transaction_tags WHERE user_id = %s AND entry_id = %s""",
         (tag_id, owner, entry_id),
     ).fetchone()
     if already_assigned:
         return
     if count >= MAX_TRANSACTION_TAGS:
         raise TagLimitReached
-    connection.execute("INSERT INTO balsave.transaction_tags (user_id, entry_id, tag_id) VALUES (%s, %s, %s)", (owner, entry_id, tag_id))
+    connection.execute("INSERT INTO salvalor.transaction_tags (user_id, entry_id, tag_id) VALUES (%s, %s, %s)", (owner, entry_id, tag_id))

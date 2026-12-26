@@ -7,17 +7,17 @@ def save(connection, owner, items, data):
             or any(not {"id", "_itemId", "asOf", "balanceCents"}.issubset(position)
                    for position in data.get("investments", []))):
         return
-    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"balsave:pluggy-valuations:{owner}",))
+    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"salvalor:pluggy-valuations:{owner}",))
     day = data["asOf"]
-    connection.execute("""INSERT INTO balsave.pluggy_investment_captures (user_id,captured_on,connection_count)
+    connection.execute("""INSERT INTO salvalor.pluggy_investment_captures (user_id,captured_on,connection_count)
         VALUES (%s,%s,%s) ON CONFLICT (user_id,captured_on) DO UPDATE SET connection_count=EXCLUDED.connection_count""",
         (owner, day, len(items)))
-    connection.execute("DELETE FROM balsave.pluggy_investment_capture_items WHERE user_id=%s AND captured_on=%s", (owner, day))
+    connection.execute("DELETE FROM salvalor.pluggy_investment_capture_items WHERE user_id=%s AND captured_on=%s", (owner, day))
     for item in items:
-        connection.execute("""INSERT INTO balsave.pluggy_investment_capture_items (user_id,captured_on,item_id)
-            SELECT %s,%s,item_id FROM balsave.pluggy_connections WHERE item_id=%s AND user_id=%s""", (owner, day, item, owner))
+        connection.execute("""INSERT INTO salvalor.pluggy_investment_capture_items (user_id,captured_on,item_id)
+            SELECT %s,%s,item_id FROM salvalor.pluggy_connections WHERE item_id=%s AND user_id=%s""", (owner, day, item, owner))
     for position in data["investments"]:
-        connection.execute("""INSERT INTO balsave.pluggy_investment_valuations
+        connection.execute("""INSERT INTO salvalor.pluggy_investment_valuations
             (user_id,captured_on,investment_id,item_id,valued_on,balance_cents,included_in_account)
             VALUES (%s,%s,%s,%s,%s,%s,%s)""",
             (owner, day, position["id"], position["_itemId"], position["asOf"],
@@ -26,12 +26,12 @@ def save(connection, owner, items, data):
 
 def read(connection, owner):
     """Return ordered captures and their positions for the authenticated owner."""
-    captures = connection.execute("""SELECT captured_on,connection_count FROM balsave.pluggy_investment_captures
+    captures = connection.execute("""SELECT captured_on,connection_count FROM salvalor.pluggy_investment_captures
         WHERE user_id=%s ORDER BY captured_on""", (owner,)).fetchall()
-    items = connection.execute("""SELECT captured_on,item_id FROM balsave.pluggy_investment_capture_items
+    items = connection.execute("""SELECT captured_on,item_id FROM salvalor.pluggy_investment_capture_items
         WHERE user_id=%s ORDER BY captured_on,item_id""", (owner,)).fetchall()
     valuations = connection.execute("""SELECT captured_on,investment_id,item_id,valued_on,balance_cents,included_in_account
-        FROM balsave.pluggy_investment_valuations WHERE user_id=%s ORDER BY captured_on,investment_id""", (owner,)).fetchall()
+        FROM salvalor.pluggy_investment_valuations WHERE user_id=%s ORDER BY captured_on,investment_id""", (owner,)).fetchall()
     by_date = {day: {"capturedOn": day.isoformat(), "itemIds": [], "positions": [], "connectionCount": count}
                for day, count in captures}
     for day, item in items:

@@ -29,8 +29,8 @@ class CategoryConflict(ValueError):
 def lock_owner(connection: psycopg.Connection, owner: UUID) -> None:
     # All preference writers use the same transaction lock. Hash collisions only
     # serialize unrelated owners; they cannot weaken ownership checks.
-    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"balsave:categories:{owner}",))
-    if connection.execute("SELECT id FROM balsave.users WHERE id = %s", (owner,)).fetchone() is None:
+    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"salvalor:categories:{owner}",))
+    if connection.execute("SELECT id FROM salvalor.users WHERE id = %s", (owner,)).fetchone() is None:
         raise CategoryNotFound("The category owner is unavailable.")
 
 
@@ -52,7 +52,7 @@ def _check_name(connection: psycopg.Connection, owner: UUID, name: str, category
     # Do not introduce a unique index that could reject preexisting duplicate
     # names. The owner lock serializes every write through this module.
     row = connection.execute(
-        """SELECT id FROM balsave.categories
+        """SELECT id FROM salvalor.categories
         WHERE user_id = %s AND lower(btrim(name)) = lower(%s)
         AND (%s::uuid IS NULL OR id <> %s::uuid) LIMIT 1""",
         (owner, name, category_id, category_id),
@@ -63,7 +63,7 @@ def _check_name(connection: psycopg.Connection, owner: UUID, name: str, category
 
 def list_categories(connection: psycopg.Connection, owner: UUID) -> list[dict]:
     rows = connection.execute(
-        """SELECT id, code, name, archived_at FROM balsave.categories
+        """SELECT id, code, name, archived_at FROM salvalor.categories
         WHERE user_id = %s ORDER BY name, id""", (owner,),
     ).fetchall()
     return [_category(row) for row in rows]
@@ -80,7 +80,7 @@ def ensure_default_categories(connection: psycopg.Connection, owner: UUID) -> li
         match = next((category for category in existing if category["code"] is None
                       and category["name"].strip().casefold() == name.casefold()), None)
         if match:
-            connection.execute("UPDATE balsave.categories SET code = %s WHERE user_id = %s AND id = %s",
+            connection.execute("UPDATE salvalor.categories SET code = %s WHERE user_id = %s AND id = %s",
                                (code, owner, match["id"]))
             match["code"] = code
         else:
@@ -93,7 +93,7 @@ def ensure_default_categories(connection: psycopg.Connection, owner: UUID) -> li
                 candidate = f"{name} ({suffix})"
                 suffix += 1
             row = connection.execute(
-                "INSERT INTO balsave.categories (user_id, code, name) VALUES (%s, %s, %s) RETURNING id",
+                "INSERT INTO salvalor.categories (user_id, code, name) VALUES (%s, %s, %s) RETURNING id",
                 (owner, code, candidate),
             ).fetchone()
             existing.append({"id": str(row[0]), "code": code, "name": candidate, "archived": False})
@@ -106,7 +106,7 @@ def create_category(connection: psycopg.Connection, owner: UUID, name: str) -> d
     lock_owner(connection, owner)
     _check_name(connection, owner, name)
     row = connection.execute(
-        """INSERT INTO balsave.categories (user_id, name) VALUES (%s, %s)
+        """INSERT INTO salvalor.categories (user_id, name) VALUES (%s, %s)
         RETURNING id, code, name, archived_at""", (owner, name),
     ).fetchone()
     return _category(row)
@@ -118,7 +118,7 @@ def update_category(
 ) -> dict:
     lock_owner(connection, owner)
     row = connection.execute(
-        "SELECT id, code, name, archived_at FROM balsave.categories WHERE user_id = %s AND id = %s",
+        "SELECT id, code, name, archived_at FROM salvalor.categories WHERE user_id = %s AND id = %s",
         (owner, category_id),
     ).fetchone()
     if row is None:
@@ -127,7 +127,7 @@ def update_category(
         name = _name(name)
         _check_name(connection, owner, name, category_id)
     row = connection.execute(
-        """UPDATE balsave.categories SET name = COALESCE(%s, name),
+        """UPDATE salvalor.categories SET name = COALESCE(%s, name),
         archived_at = CASE WHEN %s::boolean IS NULL THEN archived_at
             WHEN %s THEN COALESCE(archived_at, CURRENT_TIMESTAMP) ELSE NULL END
         WHERE user_id = %s AND id = %s RETURNING id, code, name, archived_at""",
@@ -138,7 +138,7 @@ def update_category(
 
 def assignments(connection: psycopg.Connection, owner: UUID) -> dict[str, str | None]:
     return {entry_id: str(category_id) if category_id is not None else None for entry_id, category_id in connection.execute(
-        "SELECT entry_id, category_id FROM balsave.transaction_category_assignments WHERE user_id = %s", (owner,),
+        "SELECT entry_id, category_id FROM salvalor.transaction_category_assignments WHERE user_id = %s", (owner,),
     ).fetchall()}
 
 
@@ -159,18 +159,18 @@ def set_assignment(
         raise ValueError("An unclassified transaction cannot have a category ID.")
     lock_owner(connection, owner)
     if category_id is None and not unclassified:
-        connection.execute("DELETE FROM balsave.transaction_category_assignments WHERE user_id = %s AND entry_id = %s",
+        connection.execute("DELETE FROM salvalor.transaction_category_assignments WHERE user_id = %s AND entry_id = %s",
                            (owner, entry_id))
         return
     if category_id is not None:
         category = connection.execute(
-            "SELECT id FROM balsave.categories WHERE user_id = %s AND id = %s AND archived_at IS NULL",
+            "SELECT id FROM salvalor.categories WHERE user_id = %s AND id = %s AND archived_at IS NULL",
             (owner, category_id),
         ).fetchone()
         if category is None:
             raise CategoryNotFound("The category is unavailable for new assignments.")
     connection.execute(
-        """INSERT INTO balsave.transaction_category_assignments AS assignment
+        """INSERT INTO salvalor.transaction_category_assignments AS assignment
         (user_id, entry_id, category_id, previous_categories)
         VALUES (%s, %s, %s, ARRAY[%s::uuid]) ON CONFLICT (user_id, entry_id)
         DO UPDATE SET category_id = EXCLUDED.category_id,
@@ -184,7 +184,7 @@ def set_assignment(
 def require_deletable(connection: psycopg.Connection, owner: UUID, category_id: UUID) -> None:
     lock_owner(connection, owner)
     row = connection.execute(
-        "SELECT code FROM balsave.categories WHERE user_id = %s AND id = %s",
+        "SELECT code FROM salvalor.categories WHERE user_id = %s AND id = %s",
         (owner, category_id),
     ).fetchone()
     if row is None:
@@ -192,7 +192,7 @@ def require_deletable(connection: psycopg.Connection, owner: UUID, category_id: 
     if row[0] is not None:
         raise CategoryProtected("Initial categories cannot be deleted.")
     if connection.execute(
-        "SELECT 1 FROM balsave.budgets WHERE user_id = %s AND category_id = %s LIMIT 1", (owner, category_id),
+        "SELECT 1 FROM salvalor.budgets WHERE user_id = %s AND category_id = %s LIMIT 1", (owner, category_id),
     ).fetchone():
         raise CategoryBudgeted("Categories with budgets cannot be deleted.")
 
@@ -202,9 +202,9 @@ def delete_category(
 ) -> None:
     require_deletable(connection, owner, category_id)
     connection.execute(
-        """UPDATE balsave.transaction_category_assignments AS assignment
+        """UPDATE salvalor.transaction_category_assignments AS assignment
         SET category_id = (
-            SELECT id FROM balsave.categories
+            SELECT id FROM salvalor.categories
             WHERE user_id = assignment.user_id AND id = assignment.previous_categories[1]
             AND id <> %s
         ), previous_categories = assignment.previous_categories[2:], updated_at = CURRENT_TIMESTAMP
@@ -213,21 +213,21 @@ def delete_category(
     )
     if rule_entries:
         connection.execute(
-            """INSERT INTO balsave.transaction_category_assignments (user_id, entry_id, category_id)
+            """INSERT INTO salvalor.transaction_category_assignments (user_id, entry_id, category_id)
             SELECT %s, entry_id, NULL FROM unnest(%s::text[]) AS affected(entry_id)
             ON CONFLICT (user_id, entry_id) DO NOTHING""",
             (owner, rule_entries),
         )
-    connection.execute("DELETE FROM balsave.category_rules WHERE user_id = %s AND category_id = %s", (owner, category_id))
-    connection.execute("UPDATE balsave.transactions SET category_id = NULL, category_unclassified = true WHERE user_id = %s AND category_id = %s", (owner, category_id))
-    connection.execute("DELETE FROM balsave.categories WHERE user_id = %s AND id = %s", (owner, category_id))
+    connection.execute("DELETE FROM salvalor.category_rules WHERE user_id = %s AND category_id = %s", (owner, category_id))
+    connection.execute("UPDATE salvalor.transactions SET category_id = NULL, category_unclassified = true WHERE user_id = %s AND category_id = %s", (owner, category_id))
+    connection.execute("DELETE FROM salvalor.categories WHERE user_id = %s AND id = %s", (owner, category_id))
 
 
 def load_catalog(connection: psycopg.Connection) -> tuple[dict[str, dict], datetime | None]:
     # A state row distinguishes a successful empty catalog from no cached data.
-    state = connection.execute("SELECT refreshed_at FROM balsave.pluggy_category_catalog_state WHERE singleton").fetchone()
+    state = connection.execute("SELECT refreshed_at FROM salvalor.pluggy_category_catalog_state WHERE singleton").fetchone()
     rows = connection.execute(
-        "SELECT id, description, description_translated, parent_id, parent_description FROM balsave.pluggy_category_catalog",
+        "SELECT id, description, description_translated, parent_id, parent_description FROM salvalor.pluggy_category_catalog",
     ).fetchall()
     fields = ("id", "description", "descriptionTranslated", "parentId", "parentDescription")
     return {row[0]: dict(zip(fields, row)) for row in rows}, state[0] if state else None
@@ -242,17 +242,17 @@ def replace_catalog(connection: psycopg.Connection, records: Iterable[dict]) -> 
     if len({record["id"] for record in records}) != len(records):
         raise ValueError("The provider category catalog contains duplicate identifiers.")
     with connection.transaction():
-        connection.execute("SELECT pg_advisory_xact_lock(hashtextextended('balsave:category-catalog', 0))")
-        connection.execute("DELETE FROM balsave.pluggy_category_catalog")
+        connection.execute("SELECT pg_advisory_xact_lock(hashtextextended('salvalor:category-catalog', 0))")
+        connection.execute("DELETE FROM salvalor.pluggy_category_catalog")
         with connection.cursor() as cursor:
             cursor.executemany(
-                """INSERT INTO balsave.pluggy_category_catalog
+                """INSERT INTO salvalor.pluggy_category_catalog
                 (id, description, description_translated, parent_id, parent_description)
                 VALUES (%s, %s, %s, %s, %s)""",
                 [(record["id"], record["description"], record.get("descriptionTranslated"),
                   record.get("parentId"), record.get("parentDescription")) for record in records],
             )
         connection.execute(
-            """INSERT INTO balsave.pluggy_category_catalog_state (singleton) VALUES (true)
+            """INSERT INTO salvalor.pluggy_category_catalog_state (singleton) VALUES (true)
             ON CONFLICT (singleton) DO UPDATE SET refreshed_at = CURRENT_TIMESTAMP""",
         )

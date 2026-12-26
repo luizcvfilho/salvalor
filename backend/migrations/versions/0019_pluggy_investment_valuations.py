@@ -9,21 +9,21 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
-        CREATE TABLE balsave.pluggy_investment_captures (
-            user_id uuid NOT NULL REFERENCES balsave.users(id) ON DELETE CASCADE,
+        CREATE TABLE salvalor.pluggy_investment_captures (
+            user_id uuid NOT NULL REFERENCES salvalor.users(id) ON DELETE CASCADE,
             captured_on date NOT NULL,
             connection_count integer NOT NULL CHECK (connection_count > 0),
             PRIMARY KEY (user_id, captured_on)
         );
-        CREATE TABLE balsave.pluggy_investment_capture_items (
+        CREATE TABLE salvalor.pluggy_investment_capture_items (
             user_id uuid NOT NULL,
             captured_on date NOT NULL,
-            item_id uuid NOT NULL REFERENCES balsave.pluggy_connections(item_id) ON DELETE CASCADE,
+            item_id uuid NOT NULL REFERENCES salvalor.pluggy_connections(item_id) ON DELETE CASCADE,
             PRIMARY KEY (user_id, captured_on, item_id),
             FOREIGN KEY (user_id, captured_on)
-                REFERENCES balsave.pluggy_investment_captures(user_id, captured_on) ON DELETE CASCADE
+                REFERENCES salvalor.pluggy_investment_captures(user_id, captured_on) ON DELETE CASCADE
         );
-        CREATE TABLE balsave.pluggy_investment_valuations (
+        CREATE TABLE salvalor.pluggy_investment_valuations (
             user_id uuid NOT NULL,
             captured_on date NOT NULL,
             investment_id uuid NOT NULL,
@@ -33,11 +33,11 @@ def upgrade() -> None:
             included_in_account boolean NOT NULL,
             PRIMARY KEY (user_id, captured_on, investment_id),
             FOREIGN KEY (user_id, captured_on, item_id)
-                REFERENCES balsave.pluggy_investment_capture_items(user_id, captured_on, item_id) ON DELETE CASCADE
+                REFERENCES salvalor.pluggy_investment_capture_items(user_id, captured_on, item_id) ON DELETE CASCADE
         );
-        GRANT SELECT, INSERT, UPDATE, DELETE ON balsave.pluggy_investment_captures, balsave.pluggy_investment_capture_items, balsave.pluggy_investment_valuations TO balsave_app;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON salvalor.pluggy_investment_captures, salvalor.pluggy_investment_capture_items, salvalor.pluggy_investment_valuations TO salvalor_app;
     """)
 
 
 def downgrade() -> None:
-    op.execute("DROP TABLE balsave.pluggy_investment_valuations, balsave.pluggy_investment_capture_items, balsave.pluggy_investment_captures")
+    op.execute("DROP TABLE salvalor.pluggy_investment_valuations, salvalor.pluggy_investment_capture_items, salvalor.pluggy_investment_captures")

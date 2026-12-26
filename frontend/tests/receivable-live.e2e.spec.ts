@@ -12,7 +12,7 @@ test("splits imported expenses and reports only the owner's net expense", async 
   expect((await request.post(`${fixture}/controls`, { data: { receivablesEnabled: true } })).ok()).toBe(true);
   await page.goto("/acesso");
   await page.getByLabel("E-mail").fill("browser-owner@category-e2e.example.test");
-  await page.getByLabel("Senha", { exact: true }).fill("balsave-category-browser-tests-only-password");
+  await page.getByLabel("Senha", { exact: true }).fill("salvalor-category-browser-tests-only-password");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 

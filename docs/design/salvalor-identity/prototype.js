@@ -103,12 +103,12 @@ const wholePercent = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1, 
 const money = cents => currency.format(cents / 100);
 const signed = cents => `${cents < 0 ? "−" : "+"}${money(Math.abs(cents))}`;
 const tile = (shape, tone = "") => `<span class="tile ${tone}" aria-hidden="true">${icon(shape)}</span>`;
-const logo = (theme, decorative = false) => `<img class="logo${decorative ? ` logo-${theme}` : ""}" src="balsave-logo-${theme}.svg" alt="${decorative ? "" : "Balsave"}" width="186" height="48">`;
+const logo = (theme, decorative = false) => `<img class="logo${decorative ? ` logo-${theme}` : ""}" src="salvalor-logo-${theme}.svg" alt="${decorative ? "" : "SalValor"}" width="186" height="48">`;
 const arrowLink = (href, label) => `<a class="text-link" href="#${href}">${label}${icon("right")}</a>`;
 
 function themePreference() {
   try {
-    return localStorage.getItem("balsave-design-theme");
+    return localStorage.getItem("salvalor-design-theme");
   } catch {
     return null;
   }
@@ -129,7 +129,7 @@ function selectTheme() {
   const theme = currentTheme === "dark" ? "light" : "dark";
   applyTheme(theme);
   try {
-    localStorage.setItem("balsave-design-theme", theme);
+    localStorage.setItem("salvalor-design-theme", theme);
   } catch {
     // The theme remains active for this page when browser storage is unavailable.
   }
@@ -175,7 +175,7 @@ function periodPicker() {
 }
 
 function heading(title, description, period = true) {
-  document.title = `${title} · Balsave`;
+  document.title = `${title} · SalValor`;
   return `<section class="page-heading"><div><h1 tabindex="-1">${title}</h1>${description ? `<p>${description}</p>` : ""}</div>
     ${period ? periodPicker() : ""}</section>`;
 }
@@ -543,14 +543,14 @@ function identity() {
   return `${heading("Identidade visual", "Controle, patrimônio e evolução.", false)}
     <div class="report-stack brand-board">
       <div class="report-columns">
-        <div class="brand-sample light">${logo("light")}<a download href="balsave-logo-light.svg">Baixar logo para fundo claro</a></div>
-        <div class="brand-sample dark">${logo("dark")}<a download href="balsave-logo-dark.svg">Baixar logo para fundo escuro</a></div>
+        <div class="brand-sample light">${logo("light")}<a download href="salvalor-logo-light.svg">Baixar logo para fundo claro</a></div>
+        <div class="brand-sample dark">${logo("dark")}<a download href="salvalor-logo-dark.svg">Baixar logo para fundo escuro</a></div>
       </div>
       <section class="panel"><div class="panel-padding section-copy">
         <h2 class="panel-title">Marca e cores</h2>
-        <p>O monograma combina o B de Balsave com uma seta ascendente. Playfair Display dá presença aos títulos e Inter mantém os números e controles legíveis.</p>
+        <p>O monograma combina o B de SalValor com uma seta ascendente. Playfair Display dá presença aos títulos e Inter mantém os números e controles legíveis.</p>
         <div class="swatches">${palette.map(([name, hex]) => `<div class="swatch"><span style="background:${hex}"></span><strong>${name}</strong><br>${hex}</div>`).join("")}</div>
-        <div class="button-stack"><a class="button" download href="balsave-symbol.svg">Baixar símbolo do app</a></div>
+        <div class="button-stack"><a class="button" download href="salvalor-symbol.svg">Baixar símbolo do app</a></div>
       </div></section>
       <section class="panel"><div class="panel-padding section-copy">
         <h2 class="panel-title">Categorias, etiquetas e bancos</h2>
@@ -670,7 +670,7 @@ main.addEventListener("click", event => {
     return;
   }
   if (event.target.closest("[data-connection-demo]")) {
-    main.querySelector("[data-connection-status]").textContent = "Conexões bancárias estão disponíveis no Balsave com uma sessão ativa.";
+    main.querySelector("[data-connection-status]").textContent = "Conexões bancárias estão disponíveis no SalValor com uma sessão ativa.";
   }
   const point = event.target.closest("[data-chart-point]");
   if (!point) return;
